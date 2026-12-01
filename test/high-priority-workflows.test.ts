@@ -607,6 +607,8 @@ triggers: []
     expect(pack.budget.exceedsLimit).toBe(true);
     expect(pack.budget.estimatedTokens).toBeGreaterThan(500);
     expect(pack.budget.playbookTokens).toBeGreaterThan(500);
+    expect(pack.files).toEqual([]);
+    expect(pack.budget.droppedFiles).toBe(18);
     expect(pack.playbooks).toContain('playbooks/java-backend.md');
     expect(pack.playbookDetails).toContainEqual(expect.objectContaining({
       path: 'playbooks/java-backend.md',

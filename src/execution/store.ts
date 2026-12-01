@@ -57,15 +57,30 @@ export function executionRecordIds(kind: ExecutionRecordKind): string[] {
   });
 }
 
-export function readExecutionRecord(kind: ExecutionRecordKind, id: string): Record<string, unknown> {
-  const path = recordPath(kind, id);
+function readExecutionFrontmatter(path: string): Record<string, unknown> {
   const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
   try {
     if (!fstatSync(fd).isFile()) throw new Error('Execution record is not a regular file.');
-    const parsed = matter(readFileSync(fd, 'utf8')).data;
-    if (parsed.id !== id) throw new Error(`Execution record identity mismatch: ${id}`);
-    return parsed;
+    return matter(readFileSync(fd, 'utf8')).data;
   } finally { closeSync(fd); }
+}
+
+export function readExecutionRecord(kind: ExecutionRecordKind, id: string): Record<string, unknown> {
+  const data = readExecutionFrontmatter(recordPath(kind, id));
+  if (data.id !== id) throw new Error(`Execution record identity mismatch: ${id}`);
+  return data;
+}
+
+export function* readRunVerificationRecords(runId: string) {
+  const dir = recordDirectory('verification');
+  if (!existsSync(dir)) return;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.md') || entry.name === 'README.md') continue;
+    const id = executionIdSchema.safeParse(entry.name.slice(0, -3));
+    if (!id.success) continue;
+    const data = readExecutionFrontmatter(recordPath('verification', id.data));
+    if (data.runId === runId && data.id === id.data) yield data;
+  }
 }
 
 /** The caller holds withRunLock; publication is atomic, including exclusive creation. */

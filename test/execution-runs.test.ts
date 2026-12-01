@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, w
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { assertRunEvidence, createAgentRun, getAgentRun, getRunSnapshot, listAgentRuns, recordRunVerification, transitionAgentRun } from '../src/execution/runs.js';
+import { assertRunEvidence, createAgentRun, getAgentRun, getRunSnapshot, getRunVerificationSnapshot, listAgentRuns, recordRunVerification, transitionAgentRun } from '../src/execution/runs.js';
 import { withRunLock } from '../src/execution/store.js';
 import { confirmTaskContract } from '../src/task-validation/task.js';
 
@@ -112,6 +112,34 @@ describe('execution manifests and evidence gates', () => {
     expect(reviewing.evidenceIds).toEqual([evidence.id]);
     expect(reviewing.evidenceDigests[evidence.id]).toMatch(/^[a-f0-9]{64}$/);
     expect(() => transitionAgentRun({ runId: run.id, status: 'ready_to_merge' })).toThrow(/independent acceptance review/);
+  });
+
+  it('isolates current observations by attempt, ignores legacy evidence, and respects review selection', () => {
+    const run = verifyingRun();
+    const command = run.requiredChecks[0];
+    const other = verifyingRun();
+    record(other.id);
+    const first = record(run.id, 'failed', command);
+    const retry = recordRunVerification({ runId: run.id, expectedCodeDigest: getRunSnapshot(run.id).codeDigest,
+      summary: 'Retried checks', retriesEvidenceId: first.id, completion: 'complete',
+      checks: run.requiredChecks.map(command => ({ command, status: 'passed' })) });
+    const later = record(run.id, 'failed', command);
+    const raw = readFileSync(resolve(retry.path), 'utf8');
+    writeFileSync(resolve(retry.path.replace(retry.id, 'VERIFY-LEGACY')), raw.replaceAll(retry.id, 'VERIFY-LEGACY').replace(/^codeDigest:.*$/m, ''));
+    const evidenceDir = resolve('.project-context/active/verification');
+    writeFileSync(resolve(evidenceDir, 'README.md'), '# Verification notes');
+    writeFileSync(resolve(evidenceDir, 'legacy-note.md'), raw.replaceAll(retry.id, 'OLD-ID'));
+    const snapshot = () => getRunVerificationSnapshot(run.id).verification;
+    expect(snapshot().evidence.map(e => e.id)).toEqual([first.id, retry.id, later.id]);
+    expect(snapshot().evidence[1]).toMatchObject({ retriesEvidenceId: first.id, completion: 'complete', freshness: 'current' });
+    expect(snapshot().checks[0]).toEqual({ command, status: 'failed', evidenceId: later.id });
+
+    transitionAgentRun({ runId: run.id, status: 'reviewing', evidenceIds: [retry.id] });
+    expect(snapshot().checks[0]).toEqual({ command, status: 'passed', evidenceId: retry.id });
+    writeFileSync(resolve(retry.path), raw.replace('Retried checks', 'Altered results'));
+    const edited = snapshot();
+    expect(edited.evidence.find(e => e.id === retry.id)?.freshness).toBe('invalid');
+    expect(edited.checks.every(check => check.status === 'not_run' && check.evidenceId === null)).toBe(true);
   });
 
   it('does not treat an empty verification plan as a passing gate', () => {

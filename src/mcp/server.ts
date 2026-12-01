@@ -30,7 +30,7 @@ import {
   readDocumentSection, readDocumentSectionInputSchema,
 } from '../tree-docs/tree-docs.js';
 import { searchEngines } from '../indexer/sqlite.js';
-import { createAgentRun, getAgentRun, getRunSnapshot, listAgentRuns, recordRunVerification, transitionAgentRun } from '../execution/runs.js';
+import { createAgentRun, getAgentRun, getRunVerificationSnapshot, listAgentRuns, recordRunVerification, transitionAgentRun } from '../execution/runs.js';
 import { createAgentRunInputSchema, recordRunVerificationInputSchema, transitionAgentRunInputSchema } from '../execution/types.js';
 import {
   buildAcceptanceReviewBundle,
@@ -1198,10 +1198,10 @@ server.registerTool('list_agent_runs', {
 
 server.registerTool('get_agent_run_snapshot', {
   title: 'Capture execution snapshot',
-  description: 'Read exact code and task digests before verification. Supply codeDigest as expectedCodeDigest when recording results.',
+  description: 'Read exact code and task digests, required check results and evidence freshness for this attempt. Supply codeDigest as expectedCodeDigest when recording results.',
   inputSchema: { runId: z.string() },
   annotations: { readOnlyHint: true, openWorldHint: false },
-}, async ({ runId }) => json(getRunSnapshot(runId)));
+}, async ({ runId }) => json(getRunVerificationSnapshot(runId)));
 
 server.registerTool('transition_agent_run', {
   title: 'Transition execution state',

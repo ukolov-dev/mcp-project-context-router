@@ -28,6 +28,22 @@ transitions.
 merge a branch or grant deployment approval. Review any subsequent changes before
 merging.
 
+## Resume verification
+
+Run `project-context agent-run-snapshot RUN-ID --json` or call
+`get_agent_run_snapshot({runId})` in the developer MCP profile. Alongside the
+code and task digests, `verification.checks` lists the frozen required commands
+in order. Each row gives the latest current status for that command and its
+evidence ID. A command without a current observation has status `not_run` and
+a null evidence ID. A partial record can confirm an individual command.
+
+`verification.evidence` lists the attempt's schema-valid records, oldest first,
+with completion and retry links when supplied. A changed snapshot makes a record
+`stale`. Duplicate commands or a changed review-pinned record make it `invalid`.
+For repeated observations on the same snapshot, creation time then ID determine
+the latest result per command. Once evidence is selected for review, only those
+selected records contribute check results. Review still requires its own gates.
+
 ## Run through an external adapter
 
 Create a confirmed Task Contract using `validate-task` and `confirm-task` as in

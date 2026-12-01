@@ -113,9 +113,9 @@ const result = {
   forbidden,
 };
 
-if (report.name !== 'mcp-project-context-router' || report.version !== '0.12.2') {
+if (report.name !== 'mcp-project-context-router' || report.version !== '0.13.0') {
   result.status = 'FAILED';
-  result.identity = `Expected mcp-project-context-router@0.12.2, got ${report.name}@${report.version}`;
+  result.identity = `Expected mcp-project-context-router@0.13.0, got ${report.name}@${report.version}`;
 }
 
 const packageJson = JSON.parse(execFileSync('npm', ['pkg', 'get'], {

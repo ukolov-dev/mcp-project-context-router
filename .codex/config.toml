@@ -3,6 +3,7 @@
 command = "node"
 args = ["bin/project-context-mcp"]
 cwd = ".."
+env = { PROJECT_CONTEXT_TOOL_PROFILE = "developer" }
 startup_timeout_sec = 20
 tool_timeout_sec = 60
 

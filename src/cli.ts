@@ -41,7 +41,7 @@ import {
 } from './task-validation/task.js';
 import { buildContextPack } from './context-pack/pack.js';
 import { getDocumentTree, getDocumentOutline, readDocumentSection } from './tree-docs/tree-docs.js';
-import { createAgentRun, getAgentRun, getRunSnapshot, listAgentRuns, recordRunVerification, transitionAgentRun } from './execution/runs.js';
+import { createAgentRun, getAgentRun, getRunVerificationSnapshot, listAgentRuns, recordRunVerification, transitionAgentRun } from './execution/runs.js';
 import { createAgentRunInputSchema, recordRunVerificationInputSchema, transitionAgentRunInputSchema } from './execution/types.js';
 import {
   buildAcceptanceReviewBundle,
@@ -697,8 +697,8 @@ program.command('agent-run').argument('<runId>')
   .action((runId) => emit(getAgentRun(runId)));
 
 program.command('agent-run-snapshot').argument('<runId>')
-  .description('Capture code and task digests before running verification checks')
-  .action((runId) => emit(getRunSnapshot(runId)));
+  .description('Read code and task digests, required check results and evidence freshness')
+  .action((runId) => emit(getRunVerificationSnapshot(runId)));
 
 program.command('agent-runs').argument('[taskId]')
   .description('List execution manifests, optionally for one task')
