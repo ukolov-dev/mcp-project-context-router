@@ -140,6 +140,21 @@ describe('execution manifests and evidence gates', () => {
     const edited = snapshot();
     expect(edited.evidence.find(e => e.id === retry.id)?.freshness).toBe('invalid');
     expect(edited.checks.every(check => check.status === 'not_run' && check.evidenceId === null)).toBe(true);
+    transitionAgentRun({ runId: run.id, status: 'failed', reason: 'Rejected during review.' });
+    expect(snapshot()).toEqual({ ...edited, runStatus: 'failed' });
+  });
+
+  it('keeps observations from other pinned records when one is unavailable', () => {
+    const run = verifyingRun();
+    const allChecks = record(run.id);
+    const firstCheck = record(run.id, 'passed', run.requiredChecks[0]);
+    const reviewing = transitionAgentRun({ runId: run.id, status: 'reviewing', evidenceIds: [allChecks.id, firstCheck.id] });
+    rmSync(resolve(allChecks.path));
+    const { verification } = getRunVerificationSnapshot(run.id);
+    expect(verification.evidence).toContainEqual({ id: allChecks.id, freshness: 'unavailable' });
+    expect(verification.checks).toEqual(run.requiredChecks.map((command, i) => i === 0
+      ? { command, status: 'passed', evidenceId: firstCheck.id } : { command, status: 'unknown', evidenceId: null }));
+    expect(() => assertRunEvidence(reviewing, getRunSnapshot(run.id), reviewing.evidenceIds)).toThrow(/ENOENT/);
   });
 
   it('does not treat an empty verification plan as a passing gate', () => {

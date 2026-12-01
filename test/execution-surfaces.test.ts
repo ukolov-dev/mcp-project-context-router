@@ -132,6 +132,18 @@ describe('execution CLI and MCP surfaces', () => {
       expect(existsSync(resolve(root, '.project-context/active/agent-runs', `${run.id}.md`))).toBe(true);
       expect(readFileSync(resolve(root, '.project-context/active/agent-runs', `${run.id}.md`), 'utf8')).not.toContain(root);
       expect(cli(root, 'lint').errors).toEqual([]);
+
+      const evidencePath = resolve(root, evidence.path);
+      const old = readFileSync(evidencePath, 'utf8').replace(/^updated_at:.*$/m, "updated_at: '2000-01-01'");
+      writeFileSync(evidencePath, old);
+      cli(root, 'gc', '--apply');
+      expect(existsSync(evidencePath)).toBe(false);
+      const archived = (await readSnapshot()).verification;
+      expect(archived.evidence).toContainEqual({ id: evidence.id, freshness: 'unavailable' });
+      expect(archived.checks).toEqual(run.requiredChecks.map((command: string) => ({ command, status: 'unknown', evidenceId: null })));
+      expect(cli(root, 'agent-run-snapshot', run.id).verification).toEqual(archived);
+      cli(root, 'restore', evidence.id);
+      expect((await readSnapshot()).verification.checks).toEqual(checks.map(check => ({ ...check, evidenceId: evidence.id })));
     } finally {
       await client.close();
       await transport.close();

@@ -123,8 +123,8 @@ describe('context packs backed by the disposable index', () => {
       files: ['src/a.ts', longFile, 'src/a.ts'], changedFiles: ['src/b.ts'],
     };
     const full = buildContextPack({ ...input, maxTokens: 4000 });
-    const { cache, ...pack } = buildContextPack(input);
-    expect(cache?.status).toBe('miss');
+    const pack = buildContextPack(input);
+    expect(pack.cache?.status).toBe('miss');
     expect(full.files.map(file => file.path)).toEqual(['src/a.ts', longFile, 'src/b.ts', 'src']);
     expect(pack.files).toEqual([
       { path: 'src/a.ts', reason: 'Explicit input file.' },
@@ -134,8 +134,48 @@ describe('context packs backed by the disposable index', () => {
     expect(pack.budget.droppedFiles).toBe(full.files.length - pack.files.length);
     expect(pack.budget.payloadTokens).toBe(estimateTokens(pack));
     expect(pack.budget.estimatedTokens).toBeLessThanOrEqual(input.maxTokens);
-    expect(buildContextPack(input)).toMatchObject({ ...pack, cache: { status: 'hit' } });
+    const hit = buildContextPack(input);
+    expect(hit).toMatchObject({ files: pack.files, records: pack.records, cache: { status: 'hit' } });
+    expect(hit.budget.payloadTokens).toBe(estimateTokens(hit));
     expect(buildContextPack({ ...input, files: ['../outside.ts'] }).files.map(f => f.path)).not.toContain('../outside.ts');
+  });
+
+  it.each([['fast', 6], ['standard', 14], ['strict', 18]] as const)('counts distinct explicit files dropped by the %s limit and by trimming', (workflow, cap) => {
+    const files = Array.from({ length: cap }, (_, i) => `src/${'component-'.repeat(12)}${i}.ts`);
+    const changedFiles = [files[0], 'src/extra.ts', 'src/extra.ts'];
+    const input = { query: 'Routing evidence', workflow, files, changedFiles };
+    const full = buildContextPack({ ...input, maxTokens: 16000 });
+    expect(full.files.map(file => file.path)).toEqual(files);
+    expect(full.budget).toMatchObject({ droppedFiles: 1, truncated: true, exceedsLimit: false });
+    const tight = { ...input, maxTokens: 510 };
+    for (const status of ['miss', 'hit']) {
+      const pack = buildContextPack(tight);
+      expect(pack.cache?.status).toBe(status);
+      expect(pack.files.length).toBeLessThan(cap);
+      expect(pack.budget.droppedFiles).toBe(cap + 1 - pack.files.length);
+      expect(pack.budget.payloadTokens).toBe(estimateTokens(pack));
+      expect(pack.budget.exceedsLimit).toBe(false);
+      expect(estimateTokens(pack) + pack.budget.playbookTokens).toBeLessThanOrEqual(tight.maxTokens);
+    }
+  });
+
+  it('reports the full payload when required guidance exceeds the budget and cache writes fail', () => {
+    writeFileSync(resolve(root, 'AGENTS.md'), 'Required instructions.\n'.repeat(200));
+    const input = { query: 'Routing evidence', maxTokens: 500 };
+    const miss = buildContextPack(input);
+    const hit = buildContextPack(input);
+    const cacheDir = resolve(root, '.project-context/indexes/pack-cache');
+    rmSync(cacheDir, { recursive: true });
+    writeFileSync(cacheDir, 'unwritable cache directory');
+    const disabled = buildContextPack(input);
+    expect([miss, hit, disabled].map(pack => pack.cache?.status)).toEqual(['miss', 'hit', 'disabled']);
+    for (const pack of [miss, hit, disabled]) {
+      expect(pack.budget.playbookTokens).toBeGreaterThan(0);
+      expect(pack.budget.payloadTokens).toBe(estimateTokens(pack));
+      expect(pack.budget.estimatedTokens).toBe(estimateTokens(pack) + pack.budget.playbookTokens);
+      expect(pack.budget.estimatedTokens).toBeGreaterThan(input.maxTokens);
+      expect(pack.budget.exceedsLimit).toBe(true);
+    }
   });
 
   it('preserves input file order across cache lookups', () => {
@@ -147,13 +187,13 @@ describe('context packs backed by the disposable index', () => {
     expect(pack.files.slice(0, 4).map(f => f.path)).toEqual([...reversed.files, ...reversed.changedFiles]);
   });
 
-  it('invalidates pack caches created before explicit file retention', () => {
+  it('invalidates pack caches built without counting cache metadata', () => {
     record('DECISION');
     const input = { query: 'routing evidence' };
     const first = buildContextPack(input);
     const file = resolve(root, first.cache!.path!);
     const cached = JSON.parse(readFileSync(file, 'utf8'));
-    writeFileSync(file, JSON.stringify({ ...cached, version: 8 }));
+    writeFileSync(file, JSON.stringify({ ...cached, version: 9 }));
     expect(buildContextPack(input).cache?.status).toBe('miss');
     expect(buildContextPack(input).cache?.status).toBe('hit');
   });
@@ -232,6 +272,7 @@ describe('context packs backed by the disposable index', () => {
     expect(fallback.records).toEqual(healthy.records);
     expect(fallback.records.map((item) => item.id)).toEqual(['DECISION']);
     expect(fallback.cache?.status).toBe('disabled');
+    expect(fallback.budget.payloadTokens).toBe(estimateTokens(fallback));
     expect(fallback.warnings.some((warning) => warning.includes('directly from Markdown'))).toBe(true);
     expect(readFileSync(indexes, 'utf8')).toBe('unavailable index directory');
     expect(existsSync(resolve(indexes, 'pack-cache'))).toBe(false);

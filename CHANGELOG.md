@@ -3,6 +3,11 @@
 Notable changes to Project Context Router are recorded here. Versions before
 1.0 are under active development. The package requires Node.js 22.13 or newer.
 
+## [0.13.1] - 2026-12-01
+
+- Keep edited review evidence invalid after a run fails. When a selected record is archived, show its ID as `unavailable` and mark checks without another current observation as `unknown`.
+- Count distinct explicit paths omitted by workflow file limits in `budget.droppedFiles`. Include cache metadata in the estimated size of each local context pack, including cache hits and uncached responses.
+
 ## [0.13.0] - 2026-12-01
 
 - Local context packs use remaining budget for explicitly requested file paths after trimming excerpts and lower-priority results.
@@ -237,3 +242,5 @@ It is the first tagged GitHub release; the previous source baseline was 0.4.0.
 
 [0.13.0]: https://github.com/ukolov-dev/mcp-project-context-router/releases/tag/v0.13.0
 [0.12.2]: https://github.com/ukolov-dev/mcp-project-context-router/releases/tag/v0.12.2
+
+[0.13.1]: https://github.com/ukolov-dev/mcp-project-context-router/releases/tag/v0.13.1

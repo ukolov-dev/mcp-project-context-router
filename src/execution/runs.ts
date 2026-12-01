@@ -71,7 +71,7 @@ function matchesRunSnapshot(evidence: RunVerificationEvidence, run: AgentRun, sn
 
 function evidenceIntegrityError(evidence: RunVerificationEvidence, run: AgentRun): string | undefined {
   if (new Set(evidence.checks.map((check) => check.command)).size !== evidence.checks.length) return `Duplicate verification commands in ${evidence.id}.`;
-  if (['reviewing', 'ready_to_merge'].includes(run.status) && run.evidenceIds.includes(evidence.id)
+  if (run.evidenceIds.includes(evidence.id)
     && run.evidenceDigests[evidence.id] !== evidenceDigest(evidence)) return `Verification evidence ${evidence.id} changed after entering review.`;
 }
 
@@ -87,8 +87,10 @@ export function getRunVerificationSnapshot(runId: string) {
   }
   records.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
 
-  type Check = { command: string; status: RunVerificationEvidence['checks'][number]['status']; evidenceId: string | null };
-  const checks = new Map<string, Check>(run.requiredChecks.map(command => [command, { command, status: 'not_run', evidenceId: null }]));
+  const availableIds = new Set(records.map(record => record.id));
+  const unavailable = run.evidenceIds.filter(id => !availableIds.has(id)).map(id => ({ id, freshness: 'unavailable' as const }));
+  type Check = { command: string; status: RunVerificationEvidence['checks'][number]['status'] | 'unknown'; evidenceId: string | null };
+  const checks = new Map<string, Check>(run.requiredChecks.map(command => [command, { command, status: unavailable.length ? 'unknown' : 'not_run', evidenceId: null }]));
   const evidence = records.map(record => {
     const freshness = evidenceIntegrityError(record, run) ? 'invalid' : matchesRunSnapshot(record, run, snapshot) ? 'current' : 'stale';
     if (freshness === 'current' && (!run.evidenceIds.length || run.evidenceIds.includes(record.id))) {
@@ -98,7 +100,7 @@ export function getRunVerificationSnapshot(runId: string) {
     }
     return { id: record.id, createdAt: record.createdAt, freshness, completion: record.completion, retriesEvidenceId: record.retriesEvidenceId };
   });
-  return { ...snapshot, verification: { runId: run.id, taskId: run.taskId, runStatus: run.status, checks: [...checks.values()], evidence } };
+  return { ...snapshot, verification: { runId: run.id, taskId: run.taskId, runStatus: run.status, checks: [...checks.values()], evidence: [...evidence, ...unavailable] } };
 }
 
 export function recordRunVerification(input: z.input<typeof recordRunVerificationInputSchema>): { status: 'RECORDED'; id: string; path: string } {
