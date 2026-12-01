@@ -17,6 +17,7 @@ type PlaybookMetadata = {
   modules: string[];
   routing: 'core' | 'conditional';
   triggers: string[];
+  wholeWordTriggers: boolean;
   required: boolean;
 };
 
@@ -45,7 +46,7 @@ export function selectPlaybooks(
     if (metadata && !metadata.modules.some((module) => modules.includes(module))) continue;
 
     const matchedTriggers = metadata?.routing === 'conditional'
-      ? metadata.triggers.filter((trigger) => matchesTrigger(signal, trigger))
+      ? metadata.triggers.filter((trigger) => matchesTrigger(signal, trigger, metadata.wholeWordTriggers))
       : [];
     if (metadata?.routing === 'conditional' && matchedTriggers.length === 0) continue;
     if (!metadata && !isConfigured) continue;
@@ -106,6 +107,7 @@ function readPlaybookMetadata(path: string): PlaybookMetadata | undefined {
       path,
       modules,
       routing,
+      wholeWordTriggers: frontmatter.whole_word_triggers === true,
       triggers: stringArray(frontmatter.triggers).map((trigger) => trigger.toLowerCase()),
       required: frontmatter.required !== false,
     };
@@ -118,9 +120,13 @@ function isRequiredLegacyPlaybook(path: string): boolean {
   return path === 'AGENTS.md' || path.endsWith('/AGENTS.md') || path.startsWith('playbooks/');
 }
 
-function matchesTrigger(signal: string, trigger: string): boolean {
+function matchesTrigger(signal: string, trigger: string, wholeWords: boolean): boolean {
   const normalized = trigger.trim().toLowerCase();
   if (!normalized) return false;
+  if (wholeWords) {
+    const phrase = normalized.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/gu, '[ \\t]+');
+    return new RegExp(`(?<![\\p{L}\\p{N}_])${phrase}(?![\\p{L}\\p{N}_])`, 'u').test(signal);
+  }
   if (normalized.length > 3 || /[^\p{L}\p{N}_-]/u.test(normalized)) return signal.includes(normalized);
   return signal.split(/[^\p{L}\p{N}_-]+/u).includes(normalized);
 }

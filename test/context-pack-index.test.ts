@@ -187,13 +187,28 @@ describe('context packs backed by the disposable index', () => {
     expect(pack.files.slice(0, 4).map(f => f.path)).toEqual([...reversed.files, ...reversed.changedFiles]);
   });
 
-  it('invalidates pack caches built without counting cache metadata', () => {
+  it('routes the repository tree-docs instructions for command phrases and Markdown tasks', () => {
+    mkdirSync(resolve(root, 'playbooks'));
+    const path = 'playbooks/tree-docs.md';
+    writeFileSync(resolve(root, path), readFileSync(new URL('../playbooks/tree-docs.md', import.meta.url)));
+    const selected = (query: string, changedFiles: string[] = []) =>
+      buildContextPack({ query, modules: ['router'], changedFiles }).playbooks.includes(path);
+    expect(selected('Run `DOCS   READ` on a section')).toBe(true);
+    expect(selected('Исправь заголовки в оглавлении Markdown')).toBe(true);
+    expect(selected('При чтении раздела Markdown проверь строки')).toBe(true);
+    expect(selected('Fix the module', ['src/tree-docs/tree-docs.ts'])).toBe(true);
+    expect(selected('Change the docs README badge')).toBe(false);
+    expect(selected('Update docs readiness checks')).toBe(false);
+    expect(selected('mydocs read or read_document_sectional')).toBe(false);
+  });
+
+  it('invalidates pack caches from before whole-word playbook routing', () => {
     record('DECISION');
     const input = { query: 'routing evidence' };
     const first = buildContextPack(input);
     const file = resolve(root, first.cache!.path!);
     const cached = JSON.parse(readFileSync(file, 'utf8'));
-    writeFileSync(file, JSON.stringify({ ...cached, version: 9 }));
+    writeFileSync(file, JSON.stringify({ ...cached, version: 10 }));
     expect(buildContextPack(input).cache?.status).toBe('miss');
     expect(buildContextPack(input).cache?.status).toBe('hit');
   });

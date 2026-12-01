@@ -241,6 +241,9 @@ function lintPlaybooks(staged: boolean, errors: string[], warnings: string[]): v
     if (typeof frontmatter.required !== 'boolean') {
       errors.push(`${relative}: playbook required must be true or false`);
     }
+    if (frontmatter.whole_word_triggers !== undefined && typeof frontmatter.whole_word_triggers !== 'boolean') {
+      errors.push(`${relative}: playbook whole_word_triggers must be true or false`);
+    }
     if (frontmatter.routing === 'conditional' && (!Array.isArray(frontmatter.triggers) || frontmatter.triggers.length === 0)) {
       errors.push(`${relative}: conditional playbook must declare at least one trigger`);
     }
