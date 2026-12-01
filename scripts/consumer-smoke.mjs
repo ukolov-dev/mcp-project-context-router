@@ -156,9 +156,10 @@ try {
   const ftsSearch = json('search', 'quick_valid', '--search-engine', 'fts5');
   if (report.fts5Available) assert.deepEqual(ftsSearch.records.map((record) => record.id), ['DIRECT', 'RESERVE']);
   else assert.deepEqual(ftsSearch, defaultSearch);
-  const stripCache = ({ cache, ...pack }) => pack;
   const packArgs = ['pack', 'quick_valid', '--modules', 'app', '--max-tokens', '4000'];
-  assert.deepEqual(stripCache(json(...packArgs)), stripCache(json(...packArgs, '--search-engine', 'current')));
+  const firstPack = json(...packArgs);
+  assert.equal(firstPack.budget.payloadTokens, Math.ceil(Buffer.byteLength(JSON.stringify(firstPack)) / 3));
+  assert.deepEqual(json(...packArgs), json(...packArgs, '--search-engine', 'current'));
   const pack = json(...packArgs, '--search-engine', 'fts5');
   if (report.fts5Available) {
     assert.deepEqual(pack.records.map((record) => record.id), ['DIRECT', 'RESERVE']);
@@ -197,7 +198,8 @@ try {
     assert(!result.isError, JSON.stringify(result));
     return result.structuredContent;
   };
-  assert.deepEqual(stripCache(await call(input)), stripCache(await call({ ...input, searchEngine: 'current' })));
+  await call(input); // Compare both search modes on a warm cache, including their reported sizes.
+  assert.deepEqual(await call(input), await call({ ...input, searchEngine: 'current' }));
   const mcpPack = await call({ ...input, searchEngine: 'fts5' });
   if (report.fts5Available) {
     assert.deepEqual(mcpPack.records.map((record) => record.id), ['DIRECT', 'RESERVE']);
