@@ -49,10 +49,48 @@ describe('search relevance evaluation', () => {
     expect(report.contextPacks!.results.every((row) => row.budget.exceedsLimit && !row.ids.length
       && row.pack.playbookDetails[0]?.required && row.routedModules?.includes('product'))).toBe(true);
     expect(report.contextPacks!.summary.every((row) => row.budgetExceededPacks === 1)).toBe(true);
+    expect(report.contextPacks!.results.every((row) => row.playbookSelection === null)).toBe(true);
+    for (const row of report.contextPacks!.summary) expect(row.playbookSelection).toEqual({ labeled: 0, unlabeled: 1, passed: 0, passRate: null });
     expect(() => evaluateSearch({ ...snapshot, consumer: { ...snapshot.consumer, supportFiles: [{ path: '../outside', content: '' }] } }, 1)).toThrow('repository-relative');
     expect(() => evaluateSearch({ ...snapshot, consumer: { ...snapshot.consumer, supportFiles: [{ path: '.project-context/project.yaml', content: '' }] } }, 1)).toThrow('overwrite context');
     expect(() => evaluateSearch({ ...snapshot, consumer: { ...snapshot.consumer, supportFiles: [...snapshot.consumer.supportFiles, ...snapshot.consumer.supportFiles] } }, 1)).toThrow('Duplicate support');
   });
+  it('keeps one-sided playbook labels and rejects conflicting or invalid paths', () => {
+    const parse = (playbookLabels: unknown) => validateFixture({ ...fixture, queries: [{ ...fixture.queries[0], playbookLabels }] });
+    const parsed = parse({ forbidden: ['playbooks/audit.md'] });
+    expect(parsed.queries[0].playbookLabels).toEqual({ expected: [], forbidden: ['playbooks/audit.md'] });
+    expect(scaleCorpus(parsed, parsed.records.length + 1).queries).toEqual(parsed.queries);
+    expect(() => parse({})).toThrow('at least one playbook label');
+    expect(() => parse({ expected: ['AGENTS.md'], forbidden: ['AGENTS.md'] })).toThrow('unique and disjoint');
+    expect(() => parse({ expected: ['../outside.md'] })).toThrow('repository-relative');
+  });
+
+  it.skipIf(!hasFts5)('detects swapped playbook triggers even when record recall is unchanged', () => {
+    const input = JSON.parse(readFileSync(new URL('./fixtures/playbook-routing.json', import.meta.url), 'utf8'));
+    const run = (snapshot: unknown) => evaluateSearch(snapshot, 1, [4000], ['current', 'fts5+identifiers'], true).contextPacks!;
+    const control = run(input);
+    const swapped = run({ ...input, consumer: { ...input.consumer,
+      supportFiles: input.consumer.supportFiles.map((file: { path: string; content: string }) => ({
+        ...file, content: file.content.replace(/triggers: \[(build|audit)\]/, (_, trigger: string) =>
+          trigger === 'build' ? 'triggers: [audit]' : 'triggers: [build]'),
+      })) } });
+
+    expect(control.results).toHaveLength(8);
+    expect(swapped.results).toHaveLength(8);
+    for (const [i, row] of swapped.results.entries()) {
+      const expected = row.id === 'BUILD' ? 'playbooks/build.md' : 'playbooks/audit.md';
+      const forbidden = row.id === 'BUILD' ? 'playbooks/audit.md' : 'playbooks/build.md';
+      expect(control.results[i].playbookSelection).toEqual({ expected: [expected], forbidden: [forbidden],
+        missing: [], forbiddenIncluded: [], passed: true });
+      expect(row.playbookSelection).toEqual({ expected: [expected], forbidden: [forbidden],
+        missing: [expected], forbiddenIncluded: [forbidden], passed: false });
+      expect(row.excerptRecall).toBe(1);
+      expect(row.ids).toEqual(control.results[i].ids);
+    }
+    for (const row of control.summary) expect(row.playbookSelection).toEqual({ labeled: 2, unlabeled: 0, passed: 2, passRate: 1 });
+    for (const row of swapped.summary) expect(row.playbookSelection).toEqual({ labeled: 2, unlabeled: 0, passed: 0, passRate: 0 });
+  });
+
   it.skipIf(!hasFts5)('evaluates actual excerpt packs with explicit history controls and unchanged relevance labels', () => {
     const snapshot = { kind: 'project-snapshot', version: 1, description: 'Runtime pack policy control',
       capturedAt: '2026-10-13T00:00:00Z', excludedRecordIds: [],

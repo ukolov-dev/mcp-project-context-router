@@ -15,6 +15,33 @@ are also excluded from the package. The TypeScript evaluator is intentionally
 outside the checkout's runtime `source_globs`; `doctor` lists it for coverage
 review rather than treating it as production source.
 
+## Replay conditional playbook selection
+
+The portable release fixture has two queries. Each calls for one procedure and
+excludes the other. Run the benchmark with a Node.js build that includes FTS5.
+
+```sh
+npm run search:eval -- --fixture test/fixtures/playbook-routing.json --context-packs --samples 1 --budgets 4000 --engines current,fts5+identifiers --output artifacts/playbook-routing.json
+jq '.contextPacks.summary[] | {searchEngine, includeHistory, maxTokens, playbookSelection}' artifacts/playbook-routing.json
+```
+
+Add optional `playbookLabels` to a fixture or snapshot query. List expected or
+forbidden repository-relative paths, for example
+`{"expected":["playbooks/build.md"],"forbidden":["playbooks/audit.md"]}`.
+At least one path is required. Paths outside these two lists are ungraded, so
+a project can include shared instructions such as `AGENTS.md` in either case.
+
+For each query, `contextPacks.results[].playbookSelection` shows the labels,
+`missing`, `forbiddenIncluded` and `passed` for the final pack at that budget.
+An unlabeled query has a null result. Each summary counts labeled, unlabeled
+and passing queries for one engine, budget and history setting. Its `passRate`
+is the fraction of labeled queries that passed, or null when none were labeled.
+
+For trigger changes, freeze separate validation queries before editing the
+playbook. Review individual newly missed and newly included paths alongside the
+aggregate. The bundled fixture tests whether the measurement detects a swapped
+procedure. Agent task outcomes require a separate evaluation.
+
 ## Corpus and fixed judgments
 
 `test/fixtures/search-eval.json` version 2 contains 40 synthetic Markdown records
