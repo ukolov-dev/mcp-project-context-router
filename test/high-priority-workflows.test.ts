@@ -595,12 +595,13 @@ triggers: []
     );
     rebuildIndex();
 
+    const files = Array.from({ length: 20 }, (_, index) => `ppm-backend/src/main/java/example/VeryLongExplicitImplementationFile${index}.java`);
     const pack = buildContextPack({
       query: 'resource request API backend with implementation files and specification context',
       workflow: 'strict',
       maxTokens: 500,
       modules: ['backend'],
-      files: Array.from({ length: 20 }, (_, index) => `ppm-backend/src/main/java/example/VeryLongExplicitImplementationFile${index}.java`),
+      files,
     });
 
     expect(pack.budget.truncated).toBe(true);
@@ -608,7 +609,7 @@ triggers: []
     expect(pack.budget.estimatedTokens).toBeGreaterThan(500);
     expect(pack.budget.playbookTokens).toBeGreaterThan(500);
     expect(pack.files).toEqual([]);
-    expect(pack.budget.droppedFiles).toBe(18);
+    expect(pack.budget.droppedFiles).toBe(files.length);
     expect(pack.playbooks).toContain('playbooks/java-backend.md');
     expect(pack.playbookDetails).toContainEqual(expect.objectContaining({
       path: 'playbooks/java-backend.md',
