@@ -1,3 +1,7 @@
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
@@ -12,6 +16,7 @@ import {
 } from '../src/project-context/analytics.js';
 import { proposeAnalystSource } from '../src/project-context/rp-import.js';
 import * as markdown from '../src/storage/markdown.js';
+import type { ProjectContextSearchResult } from '../src/project-context/project-context.js';
 
 let previous: string;
 let root: string;
@@ -41,6 +46,42 @@ function record(id: string, type: string, fields: Record<string, unknown> = {}) 
   }, `Routing evidence.\npassword: ${secret}\nSafe source details.`);
   return path;
 }
+
+it('returns matching records and their sources through both analyst search interfaces', async () => {
+  const cli = fileURLToPath(new URL('../bin/project-context', import.meta.url));
+  const mcp = fileURLToPath(new URL('../bin/project-context-mcp', import.meta.url));
+  const client = new Client({ name: 'analyst-search-test', version: '1' });
+  const check = async (command: string, query: string, expectedIds: string[], cliArgs: string[] = [], mcpArgs = {}) => {
+    const result: ProjectContextSearchResult = JSON.parse(execFileSync(process.execPath, [cli, command, query, ...cliArgs, '--json'], {
+      cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+    }));
+    expect(result.records.map(record => record.id)).toEqual(expectedIds);
+    expect(result.sources.map(source => source.id)).toEqual(expectedIds);
+    const response = await client.callTool({ name: command.replaceAll('-', '_'), arguments: { query, ...mcpArgs } });
+    expect(response.isError).not.toBe(true);
+    expect(response.structuredContent).toMatchObject(result);
+  };
+
+  const ids = ['B-AMBER', 'C-FERN', 'D-CEDAR'];
+  for (const id of ids) record(id, 'decision');
+  try {
+    await client.connect(new StdioClientTransport({
+      command: process.execPath, args: [mcp], cwd: root, stderr: 'pipe',
+      env: { ...process.env, PROJECT_CONTEXT_TOOL_PROFILE: 'analyst' } as Record<string, string>,
+    }));
+    for (const command of ['search-project-context', 'get-decisions']) {
+      await check(command, 'missingword', []);
+      await check(command, 'amber', [ids[0]]);
+      await check(command, '!', []);
+      await check(command, '   ', ids);
+    }
+    record('A-OLDER', 'decision', { status: 'superseded' });
+    await check('get-decisions', '', ids);
+    await check('get-decisions', '', ['A-OLDER', ...ids], ['--include-superseded'], { includeSuperseded: true });
+    await check('get-decisions', '', ids, ['--statuses', 'active', '--include-superseded'], { statuses: ['active'], includeSuperseded: true });
+    await check('get-decisions', '', [ids[0]], ['--statuses', 'active,superseded', '--limit', '1'], { statuses: ['active', 'superseded'], limit: 1 });
+  } finally { await client.close(); }
+}, 30_000);
 
 describe('analyst excerpt safety', () => {
   it.each([

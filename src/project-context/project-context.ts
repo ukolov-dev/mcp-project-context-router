@@ -53,7 +53,7 @@ export const searchProjectContextInputSchema = z.object({
 
 export const getDecisionsInputSchema = z.object({
   query: z.string().optional(),
-  statuses: z.array(z.string()).default(['active']),
+  statuses: z.array(z.string()).optional(),
   modules: z.array(z.string()).default([]),
   includeDrafts: z.boolean().default(false),
   includeArchive: z.boolean().default(false),
@@ -92,18 +92,24 @@ export const proposeContextUpdateInputSchema = z.object({
 });
 
 export function searchProjectContext(input: z.input<typeof searchProjectContextInputSchema>): ProjectContextSearchResult {
+  return findProjectRecords(input, true);
+}
+
+function findProjectRecords(input: z.input<typeof searchProjectContextInputSchema>, includeSuperseded: boolean): ProjectContextSearchResult {
   const parsed = searchProjectContextInputSchema.parse(input);
   const terms = tokenize(parsed.query);
+  if (!terms.length && parsed.query.trim()) return { records: [], sources: [] };
   const records = readRecords(parsed.includeArchive)
     .filter((record) => parsed.includeDrafts || !record.path.includes('/drafts/'))
     .filter((record) => parsed.types.length === 0 || parsed.types.includes(record.type))
+    .filter((record) => includeSuperseded || record.status !== 'superseded')
     .filter((record) => parsed.statuses.length === 0 || parsed.statuses.includes(record.status))
     .filter((record) => parsed.modules.length === 0 || record.modules.some((module) => parsed.modules.includes(module)))
     .filter((record) => parsed.tags.length === 0 || record.tags.some((tag) => parsed.tags.includes(tag)));
 
   const scored = records
     .map((record) => ({ record, score: scoreRecord(record, terms) }))
-    .filter((item) => terms.length === 0 || item.score > 0)
+    .filter((item) => item.score > 0)
     .sort((left, right) => right.score - left.score || left.record.path.localeCompare(right.record.path))
     .slice(0, parsed.limit);
 
@@ -112,23 +118,15 @@ export function searchProjectContext(input: z.input<typeof searchProjectContextI
 
 export function getDecisions(input: z.input<typeof getDecisionsInputSchema>): ProjectContextSearchResult {
   const parsed = getDecisionsInputSchema.parse(input);
-  const result = searchProjectContext({
+  return findProjectRecords({
     query: parsed.query ?? '',
     types: ['decision'],
-    statuses: parsed.statuses,
+    statuses: parsed.statuses ?? (parsed.includeSuperseded ? ['active', 'superseded'] : ['active']),
     modules: parsed.modules,
     includeDrafts: parsed.includeDrafts,
     includeArchive: parsed.includeArchive,
     limit: parsed.limit,
-  });
-  if (parsed.includeSuperseded) {
-    return result;
-  }
-  const filtered = result.records.filter((record) => record.status !== 'superseded');
-  return {
-    records: filtered,
-    sources: uniqueSources(filtered.flatMap((record) => record.sources)),
-  };
+  }, parsed.includeSuperseded);
 }
 
 export function buildProjectContextPack(input: z.input<typeof buildProjectContextPackInputSchema>) {
@@ -248,7 +246,7 @@ function scoreRecord(record: ContextRecord, terms: string[]): number {
     if (frontmatter.includes(term)) score += 4;
     if (body.includes(term)) score += 2;
   }
-  if (isProjectKnowledgeRecordType(record.type)) score += 1;
+  if (score > 0 && isProjectKnowledgeRecordType(record.type)) score += 1;
   return score;
 }
 

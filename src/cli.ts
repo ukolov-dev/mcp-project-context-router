@@ -288,15 +288,15 @@ program
   .command('get-decisions')
   .argument('[query]', 'query text')
   .description('Return decision records with mandatory sources')
-  .option('--statuses <statuses>', 'comma-separated statuses', 'active')
+  .option('--statuses <statuses>', 'comma-separated statuses; defaults to active, plus superseded with --include-superseded')
   .option('--modules <modules>', 'comma-separated modules')
   .option('--include-drafts')
   .option('--include-archive')
-  .option('--include-superseded')
+  .option('--include-superseded', 'allow superseded decisions within the selected statuses')
   .option('--limit <number>', 'maximum result count', '10')
   .action((query, options) => emit(getDecisions(getDecisionsInputSchema.parse({
     query,
-    statuses: splitCsv(options.statuses),
+    statuses: options.statuses === undefined ? undefined : splitCsv(options.statuses),
     modules: splitCsv(options.modules),
     includeDrafts: Boolean(options.includeDrafts),
     includeArchive: Boolean(options.includeArchive),
