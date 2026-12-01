@@ -3,6 +3,12 @@
 Notable changes to Project Context Router are recorded here. Versions before
 1.0 are under active development. The package requires Node.js 22.13 or newer.
 
+## [0.13.0] - 2026-12-01
+
+- Local context packs use remaining budget for explicitly requested file paths after trimming excerpts and lower-priority results.
+- The CLI and developer MCP run snapshot report which required checks have evidence for the current code and task. Earlier results remain available for inspection.
+- This repository uses the developer MCP profile to inspect its own runs.
+
 ## [0.12.2] - 2026-11-02
 
 - Remove the unused synchronous Portal credential resolver; keep environment, legacy bearer and OAuth refresh support in the existing asynchronous resolver.
@@ -229,4 +235,5 @@ It is the first tagged GitHub release; the previous source baseline was 0.4.0.
 
 [0.12.1]: https://github.com/ukolov-dev/mcp-project-context-router/releases/tag/v0.12.1
 
+[0.13.0]: https://github.com/ukolov-dev/mcp-project-context-router/releases/tag/v0.13.0
 [0.12.2]: https://github.com/ukolov-dev/mcp-project-context-router/releases/tag/v0.12.2

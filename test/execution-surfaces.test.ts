@@ -89,6 +89,27 @@ describe('execution CLI and MCP surfaces', () => {
         execSync(command, { cwd: root, stdio: 'pipe', timeout: 10_000 });
         return { command, status: 'passed' };
       });
+      const partial = await call('record_run_verification', {
+        runId: run.id, expectedCodeDigest: snapshot.codeDigest, summary: 'One check recorded', completion: 'partial',
+        checks: [checks[0]],
+      });
+      const readSnapshot = () => call('get_agent_run_snapshot', { runId: run.id });
+      const current = (await readSnapshot()).verification;
+      expect(current).toMatchObject({ runId: run.id, taskId, runStatus: 'verifying',
+        evidence: [{ id: partial.id, freshness: 'current', completion: 'partial' }] });
+      expect(run.requiredChecks).toHaveLength(3);
+      expect(current.checks).toEqual(run.requiredChecks.map((command: string, index: number) => index === 0
+        ? { command, status: 'passed', evidenceId: partial.id } : { command, status: 'not_run', evidenceId: null }));
+      expect(cli(root, 'agent-run-snapshot', run.id).verification).toEqual(current);
+
+      writeFileSync(resolve(root, 'src/value.js'), 'export const value = 3;\n');
+      const stale = await readSnapshot();
+      expect(stale.headCommit).toBe(snapshot.headCommit);
+      expect(stale.verification.evidence[0]).toMatchObject({ id: partial.id, freshness: 'stale' });
+      expect(stale.verification.checks).toEqual(run.requiredChecks.map((command: string) => ({ command, status: 'not_run', evidenceId: null })));
+      expect(cli(root, 'agent-run-snapshot', run.id).verification).toEqual(stale.verification);
+      expect(cli(root, 'agent-run', run.id).evidenceIds).toEqual([]);
+      writeFileSync(resolve(root, 'src/value.js'), 'export const value = 2;\n');
       const evidence = await call('record_run_verification', {
         runId: run.id, expectedCodeDigest: snapshot.codeDigest, summary: 'Version check executed',
         checks,

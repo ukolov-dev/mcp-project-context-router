@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildContextPack } from '../src/context-pack/pack.js';
+import { buildContextPack, estimateTokens } from '../src/context-pack/pack.js';
 import { rebuildIndex } from '../src/indexer/sqlite.js';
 import { writeMarkdown } from '../src/storage/markdown.js';
 import { validateTask } from '../src/task-validation/task.js';
@@ -115,13 +115,45 @@ describe('context packs backed by the disposable index', () => {
     expect(buildContextPack({ query: 'SD-14' }).routing?.modules).toEqual(['router']);
   });
 
-  it('invalidates pack caches created before task-aware routing', () => {
+  it('uses spare budget for validated file hints after trimming records', () => {
+    for (let i = 0; i < 8; i++) record(`REC-${i}`);
+    const longFile = `src/${'long/'.repeat(170)}b.ts`;
+    const input = {
+      query: 'Routing evidence', maxTokens: 700,
+      files: ['src/a.ts', longFile, 'src/a.ts'], changedFiles: ['src/b.ts'],
+    };
+    const full = buildContextPack({ ...input, maxTokens: 4000 });
+    const { cache, ...pack } = buildContextPack(input);
+    expect(cache?.status).toBe('miss');
+    expect(full.files.map(file => file.path)).toEqual(['src/a.ts', longFile, 'src/b.ts', 'src']);
+    expect(pack.files).toEqual([
+      { path: 'src/a.ts', reason: 'Explicit input file.' },
+      { path: 'src/b.ts', reason: 'Changed file.' },
+    ]);
+    expect(pack.records.map(record => record.id)).toEqual(['REC-0', 'REC-1']);
+    expect(pack.budget.droppedFiles).toBe(full.files.length - pack.files.length);
+    expect(pack.budget.payloadTokens).toBe(estimateTokens(pack));
+    expect(pack.budget.estimatedTokens).toBeLessThanOrEqual(input.maxTokens);
+    expect(buildContextPack(input)).toMatchObject({ ...pack, cache: { status: 'hit' } });
+    expect(buildContextPack({ ...input, files: ['../outside.ts'] }).files.map(f => f.path)).not.toContain('../outside.ts');
+  });
+
+  it('preserves input file order across cache lookups', () => {
+    const input = { query: 'Routing evidence', files: ['src/a.ts', 'src/b.ts'], changedFiles: ['src/c.ts', 'src/d.ts'] };
+    buildContextPack(input);
+    const reversed = { ...input, files: [...input.files].reverse(), changedFiles: [...input.changedFiles].reverse() };
+    const pack = buildContextPack(reversed);
+    expect(pack.cache?.status).toBe('miss');
+    expect(pack.files.slice(0, 4).map(f => f.path)).toEqual([...reversed.files, ...reversed.changedFiles]);
+  });
+
+  it('invalidates pack caches created before explicit file retention', () => {
     record('DECISION');
     const input = { query: 'routing evidence' };
     const first = buildContextPack(input);
     const file = resolve(root, first.cache!.path!);
     const cached = JSON.parse(readFileSync(file, 'utf8'));
-    writeFileSync(file, JSON.stringify({ ...cached, version: 7 }));
+    writeFileSync(file, JSON.stringify({ ...cached, version: 8 }));
     expect(buildContextPack(input).cache?.status).toBe('miss');
     expect(buildContextPack(input).cache?.status).toBe('hit');
   });

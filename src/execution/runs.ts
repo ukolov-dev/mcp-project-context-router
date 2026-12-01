@@ -7,7 +7,7 @@ import {
 } from './types.js';
 import {
   captureCodeSnapshot, executionGit, executionRecordIds, newExecutionId, readExecutionRecord,
-  readTaskContract, redactExecutionText, resolveExecutionCommit, withRunLock, writeExecutionRecord,
+  readRunVerificationRecords, readTaskContract, redactExecutionText, resolveExecutionCommit, withRunLock, writeExecutionRecord,
 } from './store.js';
 
 export function createAgentRun(input: z.input<typeof createAgentRunInputSchema>): AgentRun {
@@ -55,10 +55,50 @@ function assertFreshTask(run: AgentRun): void {
   }
 }
 
-export function getRunSnapshot(runId: string): CodeSnapshot & { taskDigest: string } {
-  const run = getAgentRun(runId);
+function captureRunSnapshot(run: AgentRun): CodeSnapshot & { taskDigest: string } {
   assertFreshTask(run);
   return { ...captureCodeSnapshot(run.baseCommit), taskDigest: run.taskDigest };
+}
+
+export function getRunSnapshot(runId: string) {
+  return captureRunSnapshot(getAgentRun(runId));
+}
+
+function matchesRunSnapshot(evidence: RunVerificationEvidence, run: AgentRun, snapshot: CodeSnapshot): boolean {
+  return evidence.runId === run.id && evidence.taskId === run.taskId && evidence.taskDigest === run.taskDigest
+    && evidence.codeDigest === snapshot.codeDigest && evidence.baseCommit === snapshot.baseCommit && evidence.headCommit === snapshot.headCommit;
+}
+
+function evidenceIntegrityError(evidence: RunVerificationEvidence, run: AgentRun): string | undefined {
+  if (new Set(evidence.checks.map((check) => check.command)).size !== evidence.checks.length) return `Duplicate verification commands in ${evidence.id}.`;
+  if (['reviewing', 'ready_to_merge'].includes(run.status) && run.evidenceIds.includes(evidence.id)
+    && run.evidenceDigests[evidence.id] !== evidenceDigest(evidence)) return `Verification evidence ${evidence.id} changed after entering review.`;
+}
+
+/** Read-only view of recorded observations, including partial results before review. */
+export function getRunVerificationSnapshot(runId: string) {
+  const run = getAgentRun(runId);
+  const snapshot = captureRunSnapshot(run);
+  const records: RunVerificationEvidence[] = [];
+  for (const raw of readRunVerificationRecords(run.id)) {
+    if (raw.taskId !== run.taskId) continue;
+    const parsed = runVerificationEvidenceSchema.safeParse(raw);
+    if (parsed.success) records.push(parsed.data);
+  }
+  records.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+
+  type Check = { command: string; status: RunVerificationEvidence['checks'][number]['status']; evidenceId: string | null };
+  const checks = new Map<string, Check>(run.requiredChecks.map(command => [command, { command, status: 'not_run', evidenceId: null }]));
+  const evidence = records.map(record => {
+    const freshness = evidenceIntegrityError(record, run) ? 'invalid' : matchesRunSnapshot(record, run, snapshot) ? 'current' : 'stale';
+    if (freshness === 'current' && (!run.evidenceIds.length || run.evidenceIds.includes(record.id))) {
+      for (const { command, status } of record.checks) {
+        if (checks.has(command)) checks.set(command, { command, status, evidenceId: record.id });
+      }
+    }
+    return { id: record.id, createdAt: record.createdAt, freshness, completion: record.completion, retriesEvidenceId: record.retriesEvidenceId };
+  });
+  return { ...snapshot, verification: { runId: run.id, taskId: run.taskId, runStatus: run.status, checks: [...checks.values()], evidence } };
 }
 
 export function recordRunVerification(input: z.input<typeof recordRunVerificationInputSchema>): { status: 'RECORDED'; id: string; path: string } {
@@ -106,13 +146,11 @@ export function assertRunEvidence(
   if (requirePassed && evidenceIds.length === 0) throw new Error('Run requires verification evidence before review.');
   const records = evidenceIds.map((id) => {
     const evidence = runVerificationEvidenceSchema.parse(readExecutionRecord('verification', id));
-    if (evidence.runId !== run.id || evidence.taskId !== run.taskId || evidence.taskDigest !== run.taskDigest
-      || evidence.codeDigest !== snapshot.codeDigest || evidence.baseCommit !== snapshot.baseCommit || evidence.headCommit !== snapshot.headCommit) {
+    if (!matchesRunSnapshot(evidence, run, snapshot)) {
       throw new Error(`Verification evidence ${id} is stale or belongs to another run/task/code snapshot.`);
     }
-    if (new Set(evidence.checks.map((check) => check.command)).size !== evidence.checks.length) throw new Error(`Duplicate verification commands in ${id}.`);
-    if (['reviewing', 'ready_to_merge'].includes(run.status) && run.evidenceIds.includes(id)
-      && run.evidenceDigests[id] !== evidenceDigest(evidence)) throw new Error(`Verification evidence ${id} changed after entering review.`);
+    const issue = evidenceIntegrityError(evidence, run);
+    if (issue) throw new Error(issue);
     return evidence;
   });
   if (requirePassed) {
