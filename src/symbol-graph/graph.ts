@@ -47,9 +47,15 @@ export function affectedSymbols(input: z.input<typeof affectedInputSchema>) {
   const graph = readGraph();
   const matches = resolveSymbol(graph.nodes, symbol);
   if (matches.length !== 1) return { ...unresolved(matches), coverage: graph.coverage };
-  const incoming = new Map<string, Edge[]>();
+  const incoming = new Map<string, Map<string, Edge>>();
   for (const edge of graph.edges) {
-    const list = incoming.get(edge.target) ?? []; list.push(edge); incoming.set(edge.target, list);
+    let sources = incoming.get(edge.target);
+    if (!sources) {
+      sources = new Map();
+      incoming.set(edge.target, sources);
+    }
+    const first = sources.get(edge.source);
+    if (!first || (first.relation === 'imports' && edge.relation === 'calls')) sources.set(edge.source, edge);
   }
   const byId = new Map(graph.nodes.map(n => [n.id, n]));
   const queue = [{ id: matches[0].id, depth: 0 }];
@@ -58,7 +64,7 @@ export function affectedSymbols(input: z.input<typeof affectedInputSchema>) {
   let truncated = false;
   for (let i = 0; i < queue.length; i++) {
     const current = queue[i];
-    for (const edge of incoming.get(current.id) ?? []) {
+    for (const edge of incoming.get(current.id)?.values() ?? []) {
       if (seen.has(edge.source)) continue;
       if (current.depth === depth || affected.length === limit) { truncated = true; continue; }
       seen.add(edge.source);

@@ -36,6 +36,18 @@ it('resolves aliases and returns call-site and declaration lines in both directi
   ]) });
 });
 
+it('links an affected file to its first call and keeps imports for files without calls', () => {
+  write('src/caller.ts', 'import { redactSecrets } from "./target.js";\n\nredactSecrets();\nredactSecrets();\n');
+  write('src/import-only.ts', 'import { redactSecrets } from "./target.js";\nexport { redactSecrets };\n');
+
+  const result = affectedSymbols({ symbol: 'redactSecrets', depth: 1 });
+  const related = result.affected?.filter(item => ['src/caller.ts', 'src/import-only.ts'].includes(item.symbol.file));
+  expect(related).toMatchObject([
+    { depth: 1, via: { relation: 'calls', file: 'src/caller.ts', line: 3 } },
+    { depth: 1, via: { relation: 'imports', file: 'src/import-only.ts', line: 1 } },
+  ]);
+});
+
 it('distinguishes shadowed parameters, comments, strings, duplicate names and qualified IDs', () => {
   write('src/other.ts', 'export function redactSecrets() {}\nexport function shadow(redactSecrets: () => void) { redactSecrets(); }\n');
   write('src/noise.ts', '// redactSecrets()\nconst text = "function redactSecrets() {}";\n');
