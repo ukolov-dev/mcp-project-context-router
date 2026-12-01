@@ -63,9 +63,9 @@ export type ContextPack = {
 };
 
 type CachedContextPack = {
-  version: 9;
+  version: 10;
   state: string;
-  pack: Omit<ContextPack, 'cache'>;
+  pack: ContextPack;
 };
 
 export function buildContextPack(input: ContextPackInput): ContextPack {
@@ -82,14 +82,14 @@ export function buildContextPack(input: ContextPackInput): ContextPack {
     const cached = readCachedContextPack(input);
     if (cached) return cached;
   }
-  const { pack, indexAvailable } = buildContextPackFresh(input, useIndex);
-  if (!indexAvailable) return {
+  const { pack, requestedPaths, indexAvailable } = buildContextPackFresh(input, useIndex);
+  if (!indexAvailable) return fitContextPackBudget({
     ...pack,
     cache: { status: 'disabled', reason: input.searchEngine === 'fts5'
       ? 'FTS5 unavailable; the fallback pack is not cached.'
       : 'Context index unavailable; the pack was built directly from Markdown.' },
-  };
-  return writeCachedContextPack(input, pack);
+  }, requestedPaths);
+  return writeCachedContextPack(input, pack, requestedPaths);
 }
 
 const lastPackCachePruneAtByRoot = new Map<string, number>();
@@ -120,7 +120,7 @@ function prunePackCache(): void {
   }
 }
 
-function buildContextPackFresh(input: ContextPackInput, useIndex: boolean): { pack: Omit<ContextPack, 'cache'>; indexAvailable: boolean } {
+function buildContextPackFresh(input: ContextPackInput, useIndex: boolean) {
   const paths = repoPaths();
   const config = loadProjectConfig();
   const options = resolvePackOptions(input);
@@ -256,7 +256,9 @@ function buildContextPackFresh(input: ContextPackInput, useIndex: boolean): { pa
     warnings.push('Context index is missing; run ppm-context index for better ranking.');
   }
 
-  const pack = fitContextPackBudget({
+  const requestedPaths = new Set(explicitFiles.slice(taskFileCount).map(file => file.path));
+  const cappedFileCount = requestedPaths.size - files.filter(file => requestedPaths.has(file.path)).length;
+  const pack: ContextPack = {
     summary: `Context pack for "${input.query}" (${modules.join(', ')}) workflow=${workflow} profile=${profile}.`,
     profile,
     workflow,
@@ -274,13 +276,13 @@ function buildContextPackFresh(input: ContextPackInput, useIndex: boolean): { pa
       payloadTokens: 0,
       playbookTokens: playbookSelection.details.reduce((total, playbook) => total + playbook.estimatedTokens, 0),
       exceedsLimit: false,
-      truncated: false,
+      truncated: cappedFileCount > 0,
       droppedRecords: 0,
-      droppedFiles: 0,
+      droppedFiles: cappedFileCount,
       droppedPlaybooks: 0,
     },
-  }, new Set(explicitFiles.slice(taskFileCount).map((file) => file.path)));
-  return { pack, indexAvailable: retrieved.source === 'index' && (input.searchEngine !== 'fts5' || fts?.available === true) };
+  };
+  return { pack, requestedPaths, indexAvailable: retrieved.source === 'index' && (input.searchEngine !== 'fts5' || fts?.available === true) };
 }
 
 function readCachedContextPack(input: ContextPackInput): ContextPack | undefined {
@@ -288,46 +290,30 @@ function readCachedContextPack(input: ContextPackInput): ContextPack | undefined
   try {
     if (!existsSync(descriptor.absolutePath)) return undefined;
     const cached = JSON.parse(readFileSync(descriptor.absolutePath, 'utf8')) as CachedContextPack;
-    if (cached.version !== 9 || cached.state !== buildCacheState(input)) return undefined;
-    return {
-      ...cached.pack,
-      cache: {
-        status: 'hit',
-        key: descriptor.key,
-        path: descriptor.relativePath,
-      },
-    };
+    if (cached.version !== 10 || cached.state !== buildCacheState(input)) return undefined;
+    const pack = cached.pack;
+    pack.cache = { status: 'hit', key: descriptor.key, path: descriptor.relativePath };
+    updateBudget(pack);
+    return pack;
   } catch {
     return undefined;
   }
 }
 
-function writeCachedContextPack(input: ContextPackInput, pack: Omit<ContextPack, 'cache'>): ContextPack {
+function writeCachedContextPack(input: ContextPackInput, pack: ContextPack, requestedPaths: Set<string>): ContextPack {
   const descriptor = cacheDescriptor(input);
+  const fitted = fitContextPackBudget({
+    ...pack, cache: { status: 'miss', key: descriptor.key, path: descriptor.relativePath },
+  }, requestedPaths);
   try {
     mkdirSync(descriptor.dir, { recursive: true });
-    const cached: CachedContextPack = {
-      version: 9,
-      state: buildCacheState(input),
-      pack,
-    };
+    const cached: CachedContextPack = { version: 10, state: buildCacheState(input), pack: fitted };
     writeFileSync(descriptor.absolutePath, `${JSON.stringify(cached, null, 2)}\n`, 'utf8');
-    return {
-      ...pack,
-      cache: {
-        status: 'miss',
-        key: descriptor.key,
-        path: descriptor.relativePath,
-      },
-    };
+    return fitted;
   } catch (error) {
-    return {
-      ...pack,
-      cache: {
-        status: 'disabled',
-        reason: error instanceof Error ? error.message : String(error),
-      },
-    };
+    return fitContextPackBudget({
+      ...pack, cache: { status: 'disabled', reason: error instanceof Error ? error.message : String(error) },
+    }, requestedPaths);
   }
 }
 
@@ -598,8 +584,8 @@ function shouldIncludeSpecification(input: ContextPackInput, modules: string[], 
   return /\b(?:spec|specification|mvp|product contract)\b|спецификац|техническ\w+\s+задан|\bтз\b|\bгип\b/i.test(input.query);
 }
 
-function fitContextPackBudget(pack: Omit<ContextPack, 'cache'>, requestedPaths: Set<string>): Omit<ContextPack, 'cache'> {
-  const output: Omit<ContextPack, 'cache'> = {
+function fitContextPackBudget(pack: ContextPack, requestedPaths: Set<string>): ContextPack {
+  const output: ContextPack = {
     ...pack,
     records: pack.records.map((record) => ({ ...record })),
     files: pack.files.map((file) => ({ ...file })),
@@ -611,10 +597,8 @@ function fitContextPackBudget(pack: Omit<ContextPack, 'cache'>, requestedPaths: 
   const originalRecordCount = output.records.length;
   const originalFileCount = output.files.length;
   const originalPlaybookCount = output.playbookDetails.length;
-  // Reserve a small envelope for the final budget counters and truncation warnings,
-  // which are populated after payload trimming and otherwise can push a pack a few
-  // tokens back over its declared limit.
-  const overBudget = (): boolean => estimateContextPackTokens(output) + 128 > output.maxTokens;
+  // Cache metadata is already included. Reserve room for the two trimming warnings and final counters.
+  const overBudget = (): boolean => estimateContextPackTokens(output) + 64 > output.maxTokens;
 
   if (overBudget()) {
     output.budget.truncated = true;
@@ -631,7 +615,7 @@ function fitContextPackBudget(pack: Omit<ContextPack, 'cache'>, requestedPaths: 
     if (overBudget() && output.records[0]?.excerpt) delete output.records[0].excerpt;
     if (overBudget()) output.records = [];
     output.budget.droppedRecords = originalRecordCount - output.records.length;
-    output.budget.droppedFiles = originalFileCount - output.files.length;
+    output.budget.droppedFiles += originalFileCount - output.files.length;
     output.budget.droppedPlaybooks = originalPlaybookCount - output.playbookDetails.length;
     output.warnings.push(`Context pack payload truncated toward maxTokens=${output.maxTokens}.`);
     if (output.budget.droppedPlaybooks > 0) {
@@ -640,27 +624,18 @@ function fitContextPackBudget(pack: Omit<ContextPack, 'cache'>, requestedPaths: 
   }
 
   output.budget.playbookTokens = output.playbookDetails.reduce((total, playbook) => total + playbook.estimatedTokens, 0);
-  const updateBudget = () => {
-    // The counters are part of the serialized payload; settle their own digit widths.
-    let previousPayloadTokens: number;
-    do {
-      previousPayloadTokens = output.budget.payloadTokens;
-      output.budget.payloadTokens = estimateTokens(output);
-      output.budget.estimatedTokens = output.budget.payloadTokens + output.budget.playbookTokens;
-    } while (previousPayloadTokens !== output.budget.payloadTokens);
-  };
-  updateBudget();
+  updateBudget(output);
   if (output.budget.droppedFiles > 0 && output.budget.estimatedTokens < output.maxTokens) {
     // Files were trimmed before records. Reuse any space freed by the later cuts.
     for (const { path, reason } of pack.files.slice(output.files.length)) {
       if (!requestedPaths.has(path)) continue;
       output.files.push({ path, reason });
       output.budget.droppedFiles--;
-      updateBudget();
+      updateBudget(output);
       if (output.budget.estimatedTokens > output.maxTokens) {
         output.files.pop();
         output.budget.droppedFiles++;
-        updateBudget();
+        updateBudget(output);
       }
     }
   }
@@ -671,12 +646,22 @@ function fitContextPackBudget(pack: Omit<ContextPack, 'cache'>, requestedPaths: 
       `Required playbooks and payload exceed maxTokens=${output.maxTokens}; `
       + 'see budget.playbookTokens and budget.payloadTokens.',
     );
-    updateBudget();
+    updateBudget(output);
   }
   return output;
 }
 
-function estimateContextPackTokens(pack: Omit<ContextPack, 'cache'>): number {
+function updateBudget(pack: ContextPack): void {
+  // The counters are part of the serialized payload; settle their own digit widths.
+  let previousPayloadTokens: number;
+  do {
+    previousPayloadTokens = pack.budget.payloadTokens;
+    pack.budget.payloadTokens = estimateTokens(pack);
+    pack.budget.estimatedTokens = pack.budget.payloadTokens + pack.budget.playbookTokens;
+  } while (previousPayloadTokens !== pack.budget.payloadTokens);
+}
+
+function estimateContextPackTokens(pack: ContextPack): number {
   return estimateTokens(pack) + pack.playbookDetails.reduce(
     (total, playbook) => total + playbook.estimatedTokens,
     0,

@@ -34,12 +34,17 @@ Run `project-context agent-run-snapshot RUN-ID --json` or call
 `get_agent_run_snapshot({runId})` in the developer MCP profile. Alongside the
 code and task digests, `verification.checks` lists the frozen required commands
 in order. Each row gives the latest current status for that command and its
-evidence ID. A command without a current observation has status `not_run` and
-a null evidence ID. A partial record can confirm an individual command.
+evidence ID. A command without a current observation normally has status
+`not_run` and a null evidence ID. If a selected record is unavailable, commands
+without another current selected observation show `unknown` and a null evidence
+ID. A partial record can confirm an individual command.
 
 `verification.evidence` lists the attempt's schema-valid records, oldest first,
 with completion and retry links when supplied. A changed snapshot makes a record
-`stale`. Duplicate commands or a changed review-pinned record make it `invalid`.
+`stale`. Duplicate commands or a changed review-pinned record make it `invalid`,
+including after the run fails. A selected ID without a matching valid active
+record (for example after archiving) appears at the end with freshness
+`unavailable`.
 For repeated observations on the same snapshot, creation time then ID determine
 the latest result per command. Once evidence is selected for review, only those
 selected records contribute check results. Review still requires its own gates.
