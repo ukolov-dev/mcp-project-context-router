@@ -53,7 +53,7 @@ export const searchProjectContextInputSchema = z.object({
 
 export const getDecisionsInputSchema = z.object({
   query: z.string().optional(),
-  statuses: z.array(z.string()).default(['active']),
+  statuses: z.array(z.string()).optional(),
   modules: z.array(z.string()).default([]),
   includeDrafts: z.boolean().default(false),
   includeArchive: z.boolean().default(false),
@@ -92,18 +92,24 @@ export const proposeContextUpdateInputSchema = z.object({
 });
 
 export function searchProjectContext(input: z.input<typeof searchProjectContextInputSchema>): ProjectContextSearchResult {
+  return findProjectRecords(input, true);
+}
+
+function findProjectRecords(input: z.input<typeof searchProjectContextInputSchema>, includeSuperseded: boolean): ProjectContextSearchResult {
   const parsed = searchProjectContextInputSchema.parse(input);
   const terms = tokenize(parsed.query);
+  if (!terms.length && parsed.query.trim()) return { records: [], sources: [] };
   const records = readRecords(parsed.includeArchive)
     .filter((record) => parsed.includeDrafts || !record.path.includes('/drafts/'))
     .filter((record) => parsed.types.length === 0 || parsed.types.includes(record.type))
+    .filter((record) => includeSuperseded || record.status !== 'superseded')
     .filter((record) => parsed.statuses.length === 0 || parsed.statuses.includes(record.status))
     .filter((record) => parsed.modules.length === 0 || record.modules.some((module) => parsed.modules.includes(module)))
     .filter((record) => parsed.tags.length === 0 || record.tags.some((tag) => parsed.tags.includes(tag)));
 
   const scored = records
     .map((record) => ({ record, score: scoreRecord(record, terms) }))
-    .filter((item) => terms.length === 0 || item.score > 0)
+    .filter((item) => item.score > 0)
     .sort((left, right) => right.score - left.score || left.record.path.localeCompare(right.record.path))
     .slice(0, parsed.limit);
 
@@ -112,23 +118,15 @@ export function searchProjectContext(input: z.input<typeof searchProjectContextI
 
 export function getDecisions(input: z.input<typeof getDecisionsInputSchema>): ProjectContextSearchResult {
   const parsed = getDecisionsInputSchema.parse(input);
-  const result = searchProjectContext({
+  return findProjectRecords({
     query: parsed.query ?? '',
     types: ['decision'],
-    statuses: parsed.statuses,
+    statuses: parsed.statuses ?? (parsed.includeSuperseded ? ['active', 'superseded'] : ['active']),
     modules: parsed.modules,
     includeDrafts: parsed.includeDrafts,
     includeArchive: parsed.includeArchive,
     limit: parsed.limit,
-  });
-  if (parsed.includeSuperseded) {
-    return result;
-  }
-  const filtered = result.records.filter((record) => record.status !== 'superseded');
-  return {
-    records: filtered,
-    sources: uniqueSources(filtered.flatMap((record) => record.sources)),
-  };
+  }, parsed.includeSuperseded);
 }
 
 export function buildProjectContextPack(input: z.input<typeof buildProjectContextPackInputSchema>) {
@@ -243,12 +241,12 @@ function scoreRecord(record: ContextRecord, terms: string[]): number {
   const body = record.body.toLowerCase();
   let score = 0;
   for (const term of terms) {
-    if (title.includes(term)) score += 8;
-    if (tags.includes(term)) score += 5;
-    if (frontmatter.includes(term)) score += 4;
-    if (body.includes(term)) score += 2;
+    if (termIndex(title, term) >= 0) score += 8;
+    if (termIndex(tags, term) >= 0) score += 5;
+    if (termIndex(frontmatter, term) >= 0) score += 4;
+    if (termIndex(body, term) >= 0) score += 2;
   }
-  if (isProjectKnowledgeRecordType(record.type)) score += 1;
+  if (score > 0 && isProjectKnowledgeRecordType(record.type)) score += 1;
   return score;
 }
 
@@ -257,7 +255,7 @@ function excerptForRecord(record: ContextRecord, terms: string[]): string {
   if (text.length <= 280 || terms.length === 0) return text.slice(0, 280);
   const lower = text.toLowerCase();
   const firstHit = terms
-    .map((term) => lower.indexOf(term))
+    .map((term) => termIndex(lower, term))
     .filter((index) => index >= 0)
     .sort((left, right) => left - right)[0] ?? 0;
   const start = Math.max(0, firstHit - 90);
@@ -273,8 +271,20 @@ function uniqueSources(sources: ProjectContextSource[]): ProjectContextSource[] 
   return [...byKey.values()];
 }
 
+const languageTerms = new Map([
+  ['c', /(?<![\p{L}\p{N}_+#-])c(?![\p{L}\p{N}_+#-])/u],
+  ['c#', /(?<![\p{L}\p{N}_+#])c#(?![\p{L}\p{N}_+#])/u],
+  ['c++', /(?<![\p{L}\p{N}_+#])c\+\+(?![\p{L}\p{N}_+#])/u],
+]);
+
+function termIndex(text: string, term: string): number {
+  const language = languageTerms.get(term);
+  return language ? text.search(language) : text.indexOf(term);
+}
+
 function tokenize(query: string): string[] {
-  return [...new Set(query.toLowerCase().split(/[^\p{L}\p{N}_-]+/u).filter((word) => word.length > 1))];
+  const words = query.toLowerCase().match(/c(?:#|\+\+)|[\p{L}\p{N}_-]+/gu) ?? [];
+  return [...new Set(words.filter((word) => word === 'c' || word.length > 1))];
 }
 
 function stripReservedFrontmatter(frontmatter: Record<string, unknown>): Record<string, unknown> {

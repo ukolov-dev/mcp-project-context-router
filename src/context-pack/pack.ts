@@ -63,7 +63,7 @@ export type ContextPack = {
 };
 
 type CachedContextPack = {
-  version: 10;
+  version: 11;
   state: string;
   pack: ContextPack;
 };
@@ -290,7 +290,7 @@ function readCachedContextPack(input: ContextPackInput): ContextPack | undefined
   try {
     if (!existsSync(descriptor.absolutePath)) return undefined;
     const cached = JSON.parse(readFileSync(descriptor.absolutePath, 'utf8')) as CachedContextPack;
-    if (cached.version !== 10 || cached.state !== buildCacheState(input)) return undefined;
+    if (cached.version !== 11 || cached.state !== buildCacheState(input)) return undefined;
     const pack = cached.pack;
     pack.cache = { status: 'hit', key: descriptor.key, path: descriptor.relativePath };
     updateBudget(pack);
@@ -307,7 +307,7 @@ function writeCachedContextPack(input: ContextPackInput, pack: ContextPack, requ
   }, requestedPaths);
   try {
     mkdirSync(descriptor.dir, { recursive: true });
-    const cached: CachedContextPack = { version: 10, state: buildCacheState(input), pack: fitted };
+    const cached: CachedContextPack = { version: 11, state: buildCacheState(input), pack: fitted };
     writeFileSync(descriptor.absolutePath, `${JSON.stringify(cached, null, 2)}\n`, 'utf8');
     return fitted;
   } catch (error) {

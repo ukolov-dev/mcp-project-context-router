@@ -53,6 +53,7 @@ Read [root rules](../AGENTS.md).
 kind: notes
 modules: []
 routing: conditional
+whole_word_triggers: invalid
 triggers: []
 last_verified: today
 verify_with: [missing_command]
@@ -67,6 +68,7 @@ Read [missing](./missing.md).
     expect(errors).toContain('playbooks/auth.md: playbook kind must be policy or runbook');
     expect(errors).toContain('playbooks/auth.md: playbook modules must be a non-empty array');
     expect(errors).toContain('playbooks/auth.md: playbook required must be true or false');
+    expect(errors).toContain('playbooks/auth.md: playbook whole_word_triggers must be true or false');
     expect(errors).toContain('playbooks/auth.md: conditional playbook must declare at least one trigger');
     expect(errors).toContain('playbooks/auth.md: playbook last_verified must use YYYY-MM-DD');
     expect(errors).toContain('playbooks/auth.md: verify_with references unknown project command: missing_command');

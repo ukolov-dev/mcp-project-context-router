@@ -1,0 +1,32 @@
+{
+  "kind": "project-snapshot",
+  "version": 1,
+  "description": "Portable consumer with two distinct procedures for release engineers. The queries label both the expected procedure and an unrelated one.",
+  "capturedAt": "2026-12-01T00:00:00Z",
+  "excludedRecordIds": [],
+  "config": { "modules": { "release": { "path": "src", "aliases": [] } } },
+  "consumer": {
+    "projectYaml": "project:\n  name: Release fixture\nmodules:\n  release:\n    path: src\nrouting:\n  default_modules: [release]\ncommands: {}\n",
+    "supportFiles": [
+      { "path": "AGENTS.md", "content": "Follow the task contract.\n" },
+      { "path": "playbooks/build.md", "content": "---\nmodules: [release]\nrouting: conditional\ntriggers: [build]\n---\n# Build\n\nCheck the release package.\n" },
+      { "path": "playbooks/audit.md", "content": "---\nmodules: [release]\nrouting: conditional\ntriggers: [audit]\n---\n# Audit\n\nCheck the license records.\n" }
+    ]
+  },
+  "documents": [
+    { "path": ".project-context/active/records/BUILD.md", "markdown": "---\nid: BUILD\ntype: decision\nstatus: active\ntitle: Build\nmodules: [release]\n---\n\nBuild the release package.\n" },
+    { "path": ".project-context/active/records/AUDIT.md", "markdown": "---\nid: AUDIT\ntype: decision\nstatus: active\ntitle: Audit\nmodules: [release]\n---\n\nAudit the license records.\n" }
+  ],
+  "queries": [
+    {
+      "id": "BUILD", "category": "procedure", "query": "Build the release package", "modules": ["release"],
+      "relevant": ["BUILD"], "files": [], "rationale": "Packaging has its own checklist.",
+      "playbookLabels": { "expected": ["playbooks/build.md"], "forbidden": ["playbooks/audit.md"] }
+    },
+    {
+      "id": "AUDIT", "category": "procedure", "query": "Audit the license records", "modules": ["release"],
+      "relevant": ["AUDIT"], "files": [], "rationale": "License review uses the audit procedure.",
+      "playbookLabels": { "expected": ["playbooks/audit.md"], "forbidden": ["playbooks/build.md"] }
+    }
+  ]
+}

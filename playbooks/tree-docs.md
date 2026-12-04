@@ -3,8 +3,41 @@ kind: runbook
 modules: [router, tests, docs]
 routing: conditional
 required: true
-triggers: [tree docs, tree-docs, docs tree, docs outline, docs read, get_document_tree, get_document_outline, read_document_section]
-last_verified: '2026-10-28'
+whole_word_triggers: true
+triggers:
+  - tree docs
+  - tree-docs
+  - docs tree
+  - docs outline
+  - docs read
+  - get_document_tree
+  - get_document_outline
+  - read_document_section
+  - mcp__project_context__get_document_tree
+  - mcp__project_context__get_document_outline
+  - mcp__project_context__read_document_section
+  - document tree
+  - documentation tree
+  - markdown tree
+  - document outline
+  - documentation outline
+  - document section
+  - markdown outline
+  - markdown section
+  - markdown heading
+  - markdown headings
+  - дерево документов
+  - дерево документации
+  - дерево markdown
+  - оглавление документа
+  - оглавление markdown
+  - оглавления markdown
+  - оглавлении markdown
+  - раздел документа
+  - раздела документа
+  - раздел markdown
+  - раздела markdown
+last_verified: '2026-12-01'
 verify_with: [package_build, package_tests, package_check]
 ---
 # Tree docs

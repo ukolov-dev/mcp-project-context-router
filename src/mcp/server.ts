@@ -518,7 +518,7 @@ server.registerTool(
     description: 'Return reviewed decision records with mandatory sources[].',
     inputSchema: {
       query: z.string().optional(),
-      statuses: z.array(z.string()).default(['active']),
+      statuses: z.array(z.string()).optional().describe('Defaults to active, plus superseded when includeSuperseded is true.'),
       modules: z.array(z.string()).default([]),
       includeDrafts: z.boolean().default(false),
       includeArchive: z.boolean().default(false),

@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -189,6 +189,10 @@ describe('Markdown outlines and section reading', () => {
 
 describe('tree docs CLI and MCP', () => {
   it('exposes the same bounded tree, outline and sections through CLI and core MCP', async () => {
+    write('.project-context/project.yaml', 'project:\n  name: Tree Docs Consumer\nmodules:\n  docs:\n    path: docs\ncommands: {}\n');
+    const playbook = 'playbooks/tree-docs.md';
+    mkdirSync(resolve(root, 'playbooks'));
+    copyFileSync(resolve(packageRoot, playbook), resolve(root, playbook));
     write('docs/guide.md', '# Guide\nintro\n## Install\nInstall body\n### Check\nCheck body\n## Other\nOther body');
     const operations = [
       { cli: ['tree', 'docs', '--limit', '1'], tool: 'get_document_tree', input: { path: 'docs', limit: 1 }, expected: getDocumentTree({ path: 'docs', limit: 1 }) },
@@ -212,7 +216,16 @@ describe('tree docs CLI and MCP', () => {
         const { brand, ...data } = result.structuredContent!;
         expect(brand).toBeDefined();
         expect(data).toEqual(operation.expected);
+
+        const pack = await client.callTool({ name: 'build_context_pack',
+          arguments: { query: `Run mcp__project_context__${operation.tool}`, modules: ['docs'] } });
+        expect(pack.isError).not.toBe(true);
+        expect(pack.structuredContent?.playbooks).toContain(playbook);
       }
+      const unrelatedPack = await client.callTool({ name: 'build_context_pack',
+        arguments: { query: 'Update docs readiness checks', modules: ['docs'] } });
+      expect(unrelatedPack.isError).not.toBe(true);
+      expect(unrelatedPack.structuredContent?.playbooks).not.toContain(playbook);
       const invalid = await client.callTool({ name: 'read_document_section', arguments: { path: '../outside.md' } });
       expect(invalid.isError).toBe(true);
       const missing = await client.callTool({ name: 'read_document_section', arguments: { path: 'docs/guide.md', section: 'missing' } });
