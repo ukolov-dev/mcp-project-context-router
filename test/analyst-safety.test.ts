@@ -62,8 +62,11 @@ it('returns matching records and their sources through both analyst search inter
     expect(response.structuredContent).toMatchObject(result);
   };
 
-  const ids = ['B-AMBER', 'C-FERN', 'D-CEDAR'];
-  for (const id of ids) record(id, 'decision');
+  const ids = ['B-AMBER', 'B-FERN', 'C-FERN', 'D-CEDAR'];
+  record(ids[0], 'decision', { title: 'Use C#' });
+  record(ids[1], 'decision', { title: 'Use C and avoid the aliases XC# and XC++' });
+  record(ids[2], 'decision');
+  record(ids[3], 'decision', { title: 'Use C++' });
   try {
     await client.connect(new StdioClientTransport({
       command: process.execPath, args: [mcp], cwd: root, stderr: 'pipe',
@@ -71,7 +74,10 @@ it('returns matching records and their sources through both analyst search inter
     }));
     for (const command of ['search-project-context', 'get-decisions']) {
       await check(command, 'missingword', []);
-      await check(command, 'amber', [ids[0]]);
+      await check(command, 'amb', [ids[0]]);
+      await check(command, 'C', [ids[1]]);
+      await check(command, 'c#', [ids[0]]);
+      await check(command, 'C++', [ids[3]]);
       await check(command, '!', []);
       await check(command, '   ', ids);
     }

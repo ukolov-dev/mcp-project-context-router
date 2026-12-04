@@ -13,6 +13,9 @@ triggers:
   - get_document_tree
   - get_document_outline
   - read_document_section
+  - mcp__project_context__get_document_tree
+  - mcp__project_context__get_document_outline
+  - mcp__project_context__read_document_section
   - document tree
   - documentation tree
   - markdown tree

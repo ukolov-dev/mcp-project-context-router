@@ -91,6 +91,25 @@ describe('search relevance evaluation', () => {
     for (const row of swapped.summary) expect(row.playbookSelection).toEqual({ labeled: 2, unlabeled: 0, passed: 0, passRate: 0 });
   });
 
+  it.skipIf(!hasFts5)('fails an expected playbook label when its configured file is missing', () => {
+    const input = JSON.parse(readFileSync(new URL('./fixtures/playbook-routing.json', import.meta.url), 'utf8'));
+    const missingPath = 'playbooks/build.md';
+    input.consumer.projectYaml = input.consumer.projectYaml.replace('    path: src\n', `    path: src\n    playbooks: [${missingPath}]\n`);
+    input.consumer.supportFiles = input.consumer.supportFiles.filter((file: { path: string }) => file.path !== missingPath);
+
+    const report = evaluateSearch(input, 1, [4000], ['current', 'fts5'], true).contextPacks!;
+    const buildRows = report.results.filter((row) => row.id === 'BUILD');
+    expect(buildRows.map((row) => row.searchEngine)).toEqual(['current', 'fts5', 'current', 'fts5']);
+    for (const row of buildRows) {
+      expect(row.pack.playbooks).toContain(missingPath);
+      expect(row.warnings).toContain(`Configured playbook is missing: ${missingPath}.`);
+      expect(row.playbookSelection).toMatchObject({ missing: [missingPath], passed: false });
+    }
+    for (const row of report.results.filter((row) => row.id === 'AUDIT')) {
+      expect(row.playbookSelection).toMatchObject({ missing: [], forbiddenIncluded: [missingPath], passed: false });
+    }
+  });
+
   it.skipIf(!hasFts5)('evaluates actual excerpt packs with explicit history controls and unchanged relevance labels', () => {
     const snapshot = { kind: 'project-snapshot', version: 1, description: 'Runtime pack policy control',
       capturedAt: '2026-10-13T00:00:00Z', excludedRecordIds: [],

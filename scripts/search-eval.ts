@@ -11,6 +11,7 @@ import { dump } from 'js-yaml';
 import { ensureFreshIndex, identifierTerms, openDb, readSearchRecords, rebuildIndex, searchIndex } from '../src/indexer/sqlite.js';
 import { parseRecord, writeMarkdown } from '../src/storage/markdown.js';
 import { buildContextPack, estimateTokens, isDefaultHiddenHistory } from '../src/context-pack/pack.js';
+import { classifyFileReference } from '../src/storage/file-references.js';
 import type { ContextRecord } from '../src/storage/types.js';
 import { moduleSearchNames } from '../src/storage/inference.js';
 
@@ -465,7 +466,7 @@ export function evaluateSearch(input: unknown, samples = 7, budgets = [500, 1000
 
 function scorePlaybooks(selected: string[], labels: Query['playbookLabels']) {
   if (!labels) return null;
-  const missing = labels.expected.filter((path) => !selected.includes(path));
+  const missing = labels.expected.filter((path) => !selected.includes(path) || classifyFileReference(path).kind !== 'file');
   const forbiddenIncluded = labels.forbidden.filter((path) => selected.includes(path));
   return { ...labels, missing, forbiddenIncluded, passed: missing.length === 0 && forbiddenIncluded.length === 0 };
 }
@@ -530,7 +531,7 @@ function evaluateRuntimePacks(queries: Query[], allRecords: ContextRecord[], eli
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const { values } = parseArgs({ options: { fixture: { type: 'string' }, output: { type: 'string' }, samples: { type: 'string', default: '7' }, budgets: { type: 'string', default: '500,1000,2000,4000' }, engines: { type: 'string' }, 'context-packs': { type: 'boolean', default: false } } });
   const datasetBytes = readFileSync(values.fixture ? resolve(values.fixture) : resolve(packageRoot, 'test/fixtures/search-eval.json'));
-  const sourceFiles = ['scripts/search-eval.ts', 'src/indexer/sqlite.ts', 'src/indexer/capabilities.ts', 'src/storage/markdown.ts', 'src/storage/config.ts', 'src/storage/inference.ts', 'src/storage/repo.ts', 'src/context-pack/pack.ts', 'src/context-pack/playbooks.ts'];
+  const sourceFiles = ['scripts/search-eval.ts', 'src/indexer/sqlite.ts', 'src/indexer/capabilities.ts', 'src/storage/markdown.ts', 'src/storage/config.ts', 'src/storage/inference.ts', 'src/storage/repo.ts', 'src/storage/file-references.ts', 'src/context-pack/pack.ts', 'src/context-pack/playbooks.ts'];
   const sourceHash = createHash('sha256');
   for (const file of sourceFiles) sourceHash.update(file).update('\0').update(readFileSync(resolve(packageRoot, file))).update('\0');
   const report = {
