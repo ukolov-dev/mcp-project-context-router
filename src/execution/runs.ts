@@ -14,6 +14,7 @@ export function createAgentRun(input: z.input<typeof createAgentRunInputSchema>)
   const parsed = createAgentRunInputSchema.parse(input);
   return withRunLock(parsed.taskId, () => {
     const task = readTaskContract(parsed.taskId);
+    requireCurrentSources(task);
     if (task.acceptanceCriteria.length === 0) throw new Error('Task Contract requires concrete acceptance criteria before execution.');
     if (redactExecutionText(parsed.executor) !== parsed.executor) throw new Error('Executor identity must not contain secrets or workstation paths.');
     const baseCommit = resolveExecutionCommit(parsed.baseCommit ?? 'HEAD');
@@ -47,12 +48,19 @@ export function listAgentRuns(input: z.input<typeof listAgentRunsInputSchema> = 
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt) || right.attempt - left.attempt);
 }
 
-function assertFreshTask(run: AgentRun): void {
+function requireCurrentSources(task: ReturnType<typeof readTaskContract>) {
+  const changes = task.sources?.filter(s => s.freshness !== 'current');
+  if (changes?.length) throw new Error(`Analyst sources stale or unavailable: ${changes.map(s => s.target).join(', ')}. Refresh intake, reconfirm and start a new run.`);
+}
+
+function assertFreshTask(run: AgentRun, inspectOnly = false) {
   const task = readTaskContract(run.taskId);
   if (task.taskDigest !== run.taskDigest || JSON.stringify(task.requiredChecks) !== JSON.stringify(run.requiredChecks)
     || JSON.stringify(task.acceptanceCriteria) !== JSON.stringify(run.acceptanceCriteria)) {
     throw new Error('Task Contract or verification plan changed; this execution is stale. Create a new run.');
   }
+  if (!inspectOnly) requireCurrentSources(task);
+  return task;
 }
 
 function captureRunSnapshot(run: AgentRun): CodeSnapshot & { taskDigest: string } {
@@ -78,7 +86,9 @@ function evidenceIntegrityError(evidence: RunVerificationEvidence, run: AgentRun
 /** Read-only view of recorded observations, including partial results before review. */
 export function getRunVerificationSnapshot(runId: string) {
   const run = getAgentRun(runId);
-  const snapshot = captureRunSnapshot(run);
+  const task = assertFreshTask(run, true);
+  const snapshot = { ...captureCodeSnapshot(run.baseCommit), taskDigest: run.taskDigest };
+  const stale = task.sources?.some(s => s.freshness !== 'current');
   const records: RunVerificationEvidence[] = [];
   for (const raw of readRunVerificationRecords(run.id)) {
     if (raw.taskId !== run.taskId) continue;
@@ -92,7 +102,7 @@ export function getRunVerificationSnapshot(runId: string) {
   type Check = { command: string; status: RunVerificationEvidence['checks'][number]['status'] | 'unknown'; evidenceId: string | null };
   const checks = new Map<string, Check>(run.requiredChecks.map(command => [command, { command, status: unavailable.length ? 'unknown' : 'not_run', evidenceId: null }]));
   const evidence = records.map(record => {
-    const freshness = evidenceIntegrityError(record, run) ? 'invalid' : matchesRunSnapshot(record, run, snapshot) ? 'current' : 'stale';
+    const freshness = evidenceIntegrityError(record, run) ? 'invalid' : !stale && matchesRunSnapshot(record, run, snapshot) ? 'current' : 'stale';
     if (freshness === 'current' && (!run.evidenceIds.length || run.evidenceIds.includes(record.id))) {
       for (const { command, status } of record.checks) {
         if (checks.has(command)) checks.set(command, { command, status, evidenceId: record.id });
@@ -100,7 +110,24 @@ export function getRunVerificationSnapshot(runId: string) {
     }
     return { id: record.id, createdAt: record.createdAt, freshness, completion: record.completion, retriesEvidenceId: record.retriesEvidenceId };
   });
-  return { ...snapshot, verification: { runId: run.id, taskId: run.taskId, runStatus: run.status, checks: [...checks.values()], evidence: [...evidence, ...unavailable] } };
+  const accepted = run.status === 'ready_to_merge' && !stale && run.reviewId
+    ? completionReview(run, snapshot) : undefined;
+  const coverage = run.acceptanceCriteria.map(({ id, text }) => {
+    const mapped = task.analyst?.criteria.find(c => c.id === id)?.checks ?? [];
+    const observations = mapped.map(command => checks.get(command)!);
+    const reviewed = accepted?.criteria.find(c => c.criterionId === id);
+    const status = stale ? 'source_changed' : reviewed ? 'accepted' : observations.some(c => c.status === 'failed') ? 'failed'
+      : !mapped.length ? 'manual_review' : observations.every(c => c.status === 'passed') ? 'checks_passed' : 'pending';
+    return { id, text, status, checks: observations, ...(reviewed ? { reviewId: accepted!.id,
+      implementationEvidence: reviewed.implementationEvidence, verificationEvidence: reviewed.verificationEvidence } : {}) };
+  });
+  return { ...snapshot, verification: { runId: run.id, taskId: run.taskId, runStatus: run.status, checks: [...checks.values()],
+    evidence: [...evidence, ...unavailable], sources: task.sources ?? [], coverage } };
+}
+
+function completionReview(run: AgentRun, snapshot: CodeSnapshot & { taskDigest: string }) {
+  try { return validateCompletion(run, snapshot); }
+  catch { return undefined; } // A historical approval is not current acceptance.
 }
 
 export function recordRunVerification(input: z.input<typeof recordRunVerificationInputSchema>): { status: 'RECORDED'; id: string; path: string } {
@@ -258,7 +285,12 @@ function citesEvidenceId(text: string, id: string): boolean {
 export function assertReadyForCompletion(runId: string, taskId: string): void {
   const run = getAgentRun(runId);
   if (run.taskId !== taskId || run.status !== 'ready_to_merge' || !run.reviewId) throw new Error('Completion requires a ready_to_merge run for this task.');
-  const snapshot = getRunSnapshot(run.id);
+  validateCompletion(run, getRunSnapshot(run.id));
+}
+
+function validateCompletion(run: AgentRun, snapshot: CodeSnapshot & { taskDigest: string }) {
+  if (!run.reviewId) throw new Error('Missing acceptance review.');
+  const { id: runId, taskId } = run;
   assertRunEvidence(run, snapshot, run.evidenceIds);
   const review = acceptanceReviewSchema.parse(readExecutionRecord('acceptance-reviews', run.reviewId));
   if (review.runId !== run.id || review.taskId !== taskId || review.taskDigest !== snapshot.taskDigest
@@ -271,4 +303,5 @@ export function assertReadyForCompletion(runId: string, taskId: string): void {
     || review.criteria.some((criterion) => criterion.status !== 'passed' || !review.evidenceIds.some((id) => citesEvidenceId(criterion.verificationEvidence, id)))) {
     throw new Error('Completion acceptance is stale, incomplete or invalid.');
   }
+  return review;
 }

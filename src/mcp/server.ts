@@ -1,5 +1,6 @@
-import { orient, orientInput, explore, exploreInput, trace, traceInput } from '../autonomous/navigation.js';
+import { taskIntake, orient, orientInput, explore, exploreInput, trace, traceInput } from '../autonomous/navigation.js';
 import { remember, rememberInput } from '../autonomous/memory.js';
+import { intakeSchema } from '../task-validation/analyst.js';
 import { checkpoint, checkpointInput, verify, verifyInput, review, reviewInput } from '../autonomous/execution.js';
 import { isMainThread, parentPort } from 'node:worker_threads';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
@@ -357,13 +358,18 @@ server.registerTool(
   'validate_task',
   {
     title: `Validate incoming ${projectName} task`,
-    description: 'Create a draft task contract and return blocking questions.',
+    description: 'Supply query for a task draft, or intake for a read-only analyst handoff, source checks and local context.',
     inputSchema: {
-      query: z.string(),
+      intake: intakeSchema.optional(),
+      query: z.string().optional(),
       mode: z.enum(['feature', 'bug', 'refactor']).default('feature'),
     },
   },
-  async ({ query, mode }) => json(validateTask(query, mode)),
+  async ({ query, mode, intake }) => {
+    if (intake && query === undefined) return json(await taskIntake(intake));
+    if (!intake && query) return json(validateTask(query, mode));
+    throw new Error('Supply either intake or query.');
+  },
 );
 
 server.registerTool(
@@ -373,6 +379,7 @@ server.registerTool(
     description: 'Promote a draft task into a confirmed active task contract.',
     inputSchema: {
       taskId: z.string(),
+      analyst: confirmTaskInputSchema.shape.analyst,
       goal: z.string(),
       scope: z.array(z.string()).default([]),
       outOfScope: z.array(z.string()).default([]),
@@ -1240,9 +1247,9 @@ server.registerTool('get_acceptance_review', {
 
 const localRead = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
 server.registerTool('orient', {
-  description: 'Inspect repository modules, constraints, documents and recent runs. Supply operationId to poll a RUNNING call instead.',
+  description: 'Inspect repository modules, constraints and recent runs, or supply intake for read-only analyst task readiness and context. Supply operationId to poll a RUNNING call instead.',
   inputSchema: orientInput.shape, annotations: localRead,
-}, async args => json(orient(args)));
+}, async args => json(await orient(args)));
 server.registerTool('explore', {
   description: 'Map a question to active records, implementations and tests. Use tree/outline/read for documents, pack for task instructions. Only explicit mode=portal sends the query to a configured Portal.',
   inputSchema: exploreInput.shape, annotations: { ...localRead, openWorldHint: true },
@@ -1260,7 +1267,7 @@ server.registerTool('checkpoint', {
   inputSchema: checkpointInput.shape, annotations: { ...localRead, readOnlyHint: false },
 }, async args => json(checkpoint(args)));
 server.registerTool('verify', {
-  description: 'Read a taskId verification plan or runId snapshot with required checks and evidence freshness. Does not execute commands.',
+  description: 'Read a taskId verification plan or runId snapshot with required checks, source freshness and per-criterion coverage. Does not execute commands.',
   inputSchema: verifyInput.shape, annotations: localRead,
 }, async args => json(verify(args)));
 server.registerTool('review', {

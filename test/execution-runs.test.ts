@@ -5,7 +5,9 @@ import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { assertRunEvidence, createAgentRun, getAgentRun, getRunSnapshot, getRunVerificationSnapshot, listAgentRuns, recordRunVerification, transitionAgentRun } from '../src/execution/runs.js';
 import { withRunLock } from '../src/execution/store.js';
-import { confirmTaskContract } from '../src/task-validation/task.js';
+import { recordAcceptanceReview } from '../src/execution/acceptance.js';
+import { assessIntake } from '../src/task-validation/analyst.js';
+import { confirmTaskContract, finalizeWork } from '../src/task-validation/task.js';
 
 let originalCwd: string;
 let fixtureDir: string;
@@ -259,5 +261,87 @@ describe('execution manifests and evidence gates', () => {
     git('update-index', flag, 'src/feature.js');
     writeFileSync(resolve(fixtureDir, 'src/feature.js'), 'export const enabled = true;\n');
     expect(() => getRunSnapshot(run.id)).toThrow(/assume-unchanged or skip-worktree/);
+  });
+});
+
+describe('analyst-ready tasks', () => {
+  const requirement = 'REQUIREMENT-20260915-100000-001';
+  const sourceFile = `.project-context/active/requirements/${requirement}.md`;
+  const input = { goal: 'Honor session timeout', scope: ['Session expiry'],
+    sources: [{ target: requirement, origin: 'confluence:42', revision: '8' }],
+    criteria: [{ id: 'EXP-9', text: 'Expire after 30 minutes', checks: ['node --test'] },
+      { id: 'UX-1', text: 'Show an accessible timeout notice' }] };
+  function prepare() {
+    mkdirSync('.project-context/active/requirements', { recursive: true });
+    writeFileSync(sourceFile, `---\nid: ${requirement}\ntype: requirement\nstatus: active\ntitle: Timeout\n---\n30 minutes`);
+    const result = assessIntake(input);
+    expect(result).toMatchObject({ status: 'READY_FOR_REVIEW', manual: ['UX-1'] });
+    return { ...result.contract!, risks: [], taskId };
+  }
+  function editRequirement() {
+    writeFileSync(sourceFile, readFileSync(sourceFile, 'utf8').replace('30 minutes', '15 minutes'));
+  }
+  it('asks for missing decisions instead of confirming guesses', () => {
+    expect(assessIntake({})).toMatchObject({ status: 'NEEDS_CLARIFICATION', contract: null });
+    prepare();
+    expect(assessIntake({ ...input, questions: ['What about suspended sessions?'] }).contract).toBeNull();
+    expect(assessIntake({ ...input, criteria: [...input.criteria, input.criteria[0]] }).contract).toBeNull();
+    expect(assessIntake({ ...input, criteria: [{ id: 'A', text: 'TBD' }] }).contract).toBeNull();
+    expect(assessIntake({ ...input, sources: [{ target: requirement, origin: 'gitlab:1' }] }).contract).toBeNull();
+    expect(() => assessIntake({ ...input, scope: ['X\n## Acceptance Criteria'] })).toThrow();
+  });
+  it('keeps placeholders out of goals, scope, criteria and verification plans', () => {
+    prepare();
+    for (const fields of [{ scope: ['TBD'] }, { scope: ['Idle expiry', 'Уточнить...'] }, { goal: 'To be confirmed' },
+      { criteria: [{ id: 'A', text: '—' }] }, { criteria: [{ id: 'B', text: 'Idle timeout', checks: ['TODO'] }] }]) {
+      expect(assessIntake({ ...input, ...fields })).toMatchObject({ status: 'NEEDS_CLARIFICATION', contract: null });
+    }
+  });
+  it('pins only accessible local inputs and rejects stale confirmation', () => {
+    const contract = prepare();
+    const assessFile = (path: string) => assessIntake({ ...input, sources: [{ target: `file:${path}` }] });
+    expect(assessFile('src/feature.js').contract).not.toBeNull();
+    mkdirSync('generated'); writeFileSync('generated/ignore.md', 'ignore');
+    symlinkSync('src/feature.js', 'alias.md');
+    for (const path of ['../outside.md', 'generated/ignore.md', 'alias.md', '.git/config', 'src/../src/feature.js']) {
+      expect(assessFile(path).contract).toBeNull();
+    }
+    expect(() => confirmTaskContract({ ...contract, acceptanceCriteria: ['Changed'] })).toThrow(/differ/);
+    editRequirement();
+    expect(() => confirmTaskContract(contract)).toThrow(/stale/);
+  });
+  it('invalidates unchanged code when only an active requirement changes, including missing records', () => {
+    confirmTaskContract(prepare());
+    const { id: runId } = verifyingRun();
+    const code = getRunSnapshot(runId).codeDigest;
+    const { id } = record(runId);
+    const report = () => getRunVerificationSnapshot(runId);
+    expect(report().verification.coverage).toMatchObject([
+      { id: 'EXP-9', status: 'checks_passed', checks: [{ evidenceId: id }] }, { id: 'UX-1', status: 'manual_review' }]);
+    editRequirement();
+    expect(report()).toMatchObject({ codeDigest: code, verification: { sources: [{ freshness: 'stale' }],
+      coverage: [{ status: 'source_changed' }, { status: 'source_changed' }], evidence: [{ freshness: 'stale' }] } });
+    expect(report().verification.checks.every(c => c.status === 'not_run')).toBe(true);
+    expect(() => transitionAgentRun({ runId, status: 'reviewing', evidenceIds: [id] })).toThrow(/sources stale/);
+    expect(() => record(runId)).toThrow(/sources stale/);
+    rmSync(sourceFile);
+    expect(report().verification.sources[0].freshness).toBe('unavailable');
+    expect(() => verifyingRun()).toThrow(/unavailable/);
+    transitionAgentRun({ runId, status: 'failed', reason: 'Analyst must reconfirm' });
+  });
+  it('distinguishes a passed command from acceptance and blocks completion after source drift', () => {
+    confirmTaskContract(prepare());
+    const { id: runId, acceptanceCriteria } = verifyingRun();
+    const { id } = record(runId);
+    transitionAgentRun({ runId, status: 'reviewing', evidenceIds: [id] });
+    const { taskDigest, codeDigest } = getRunSnapshot(runId);
+    const approval = recordAcceptanceReview({ runId, taskDigest, codeDigest, evidenceIds: [id], reviewer: 'qa', verdict: 'passed',
+      criteria: acceptanceCriteria.map(c => ({ criterionId: c.id, status: 'passed', implementationEvidence: 'inspected feature', verificationEvidence: id })) });
+    transitionAgentRun({ runId, status: 'ready_to_merge', reviewId: approval.id });
+    expect(getRunVerificationSnapshot(runId).verification.coverage.every(c => c.status === 'accepted')).toBe(true);
+    editRequirement();
+    expect(getRunVerificationSnapshot(runId).verification.coverage.every(c => c.status === 'source_changed')).toBe(true);
+    expect(() => finalizeWork({ taskId, runId, completion: 'complete', summary: 'done', changedFiles: [], tests: [],
+      skippedChecks: [], decisions: [], result: 'implemented', autoFill: false })).toThrow(/sources stale/);
   });
 });

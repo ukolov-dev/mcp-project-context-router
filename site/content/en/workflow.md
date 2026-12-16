@@ -2,6 +2,18 @@
 
 Use the router to carry the agreed task scope from the request to a verified result.
 
+## Analyst-ready tasks
+
+Already have approved requirements? Supply a [JSON handoff and local source snapshots](https://github.com/ukolov-dev/mcp-project-context-router/blob/main/docs/analyst-handoff.md) instead of generating another spec. Never include secrets. Refresh local copies first; Router does not poll external services.
+
+```bash
+npx project-context task-intake --input handoff.json --json
+```
+
+Use `validate_task({intake})` in core or `orient({intake})` in autonomous. Send `NEEDS_CLARIFICATION` questions back to the analyst. With `READY_FOR_REVIEW`, check the proposed contract, candidate implementations and test commands. Save only `contract` including `analyst` for confirmation.
+
+After execution, inspect `agent-run-snapshot RUN_ID --json`. `verification.coverage` preserves original criterion IDs. `checks_passed` is not `accepted`: an independent review is required. On `source_changed`, inspect `verification.sources`, reconfirm the revised contract and start a fresh run.
+
 ## What to do at each stage
 
 | Stage | Agent action | What to check in the result |

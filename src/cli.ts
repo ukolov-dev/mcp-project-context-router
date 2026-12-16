@@ -41,6 +41,7 @@ import {
 } from './task-validation/task.js';
 import { buildContextPack } from './context-pack/pack.js';
 import { getDocumentTree, getDocumentOutline, readDocumentSection } from './tree-docs/tree-docs.js';
+import { taskIntake } from './autonomous/navigation.js';
 import { createAgentRun, getAgentRun, getRunVerificationSnapshot, listAgentRuns, recordRunVerification, transitionAgentRun } from './execution/runs.js';
 import { createAgentRunInputSchema, recordRunVerificationInputSchema, transitionAgentRunInputSchema } from './execution/types.js';
 import {
@@ -640,6 +641,11 @@ program
     force: Boolean(options.force),
   }))));
 
+program.command('task-intake')
+  .description('Check an analyst handoff, pin local sources and locate implementation candidates without writing a task')
+  .requiredOption('--input <jsonFile>', 'Repository-relative analyst JSON')
+  .action(async options => emit(await taskIntake(readJsonInput(options.input))));
+
 program
   .command('validate-task')
   .argument('<query>')
@@ -653,7 +659,9 @@ program
   .description('Promote a draft task into a human-confirmed task contract')
   .option('--input <jsonFile>', 'JSON payload with goal, scope, outOfScope, acceptanceCriteria, risks, testExpectations')
   .action((taskId, options) => {
-    const payload = { taskId, ...readJsonInput(options.input) };
+    const content = readJsonInput(options.input);
+    if ('contract' in content) throw new Error('Review the intake report and pass only its non-null contract field.');
+    const payload = { ...content, taskId };
     emit(confirmTaskContract(confirmTaskInputSchema.parse(payload)));
   });
 

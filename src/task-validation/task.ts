@@ -1,3 +1,4 @@
+import { analystSchema, validateHandoff } from './analyst.js';
 import { assertReadyForCompletion } from '../execution/runs.js';
 import { assertExecutionPath } from '../execution/store.js';
 import { executionIdSchema } from '../execution/types.js';
@@ -15,6 +16,7 @@ import { contextCliCommand, contextPackCommandsForModules, loadProjectConfig } f
 export const confirmTaskInputSchema = z.object({
   taskId: executionIdSchema,
   goal: z.string(),
+  analyst: analystSchema.optional(),
   scope: z.array(z.string()).default([]),
   outOfScope: z.array(z.string()).default([]),
   acceptanceCriteria: z.array(z.string()).default([]),
@@ -91,6 +93,7 @@ export function validateTask(query: string, mode = 'feature'): ValidateTaskResul
 export function confirmTaskContract(input: z.infer<typeof confirmTaskInputSchema>): { status: 'CONFIRMED'; path: string } {
   const paths = repoPaths();
   const parsed = confirmTaskInputSchema.parse(input);
+  if (parsed.analyst) validateHandoff({ ...parsed, analyst: parsed.analyst });
   const target = resolve(paths.activeDir, 'tasks', `${parsed.taskId}.md`);
   assertExecutionPath(target);
   const sourcePath = findRecordPath(parsed.taskId) ?? resolve(paths.draftsDir, 'tasks', `${parsed.taskId}.md`);
@@ -115,7 +118,9 @@ export function confirmTaskContract(input: z.infer<typeof confirmTaskInputSchema
     updated_at: timestamp,
     confirmed_at: timestamp,
     confirmed_by_human: true,
-    source: { kind: 'user_prompt' },
+    source: { kind: parsed.analyst ? 'analyst' : 'user_prompt' },
+    ...(parsed.analyst ? { analyst: parsed.analyst,
+      memory_links: parsed.analyst.sources.map(({ target, digest }) => ({ relation: 'references', target, digest })) } : {}),
     related: { bugs: [], decisions: [] },
     modules,
     files,
