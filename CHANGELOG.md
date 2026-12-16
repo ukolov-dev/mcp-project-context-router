@@ -3,6 +3,12 @@
 Notable changes to Project Context Router are recorded here. Versions before
 1.0 are under active development. The package requires Node.js 22.13 or newer.
 
+## [0.15.0] - 2026-12-16
+
+- Accept prepared analyst tasks via `task-intake`, core `validate_task({intake})` and autonomous `orient({intake})`. Return questions or a reviewable contract with local context, never automatic approval.
+- Pin approved local sources. A changed or missing snapshot invalidates evidence and blocks progression and complete finalization even if code is identical. No remote polling.
+- Preserve analyst criterion IDs and report check observations, manual review needs and independent acceptance separately. See [workflow and limits](docs/analyst-handoff.md).
+
 ## [0.14.0] - 2026-12-16
 
 - Add the opt-in `autonomous` MCP profile with seven tools for navigation, project memory and execution review. Existing role profiles keep their tool sets; `full` includes the new operations.

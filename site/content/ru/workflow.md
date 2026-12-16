@@ -2,6 +2,18 @@
 
 Роутер помогает сохранить согласованные границы задачи от запроса до проверенного результата.
 
+## Готовая задача аналитика
+
+Если требования уже согласованы, повторная спецификация не нужна. Передайте [JSON задачи и локальные снимки источников](https://github.com/ukolov-dev/mcp-project-context-router/blob/main/docs/analyst-handoff.md). Не включайте секреты. Внешние системы Router не опрашивает: сначала обновите локальные копии.
+
+```bash
+npx project-context task-intake --input handoff.json --json
+```
+
+В MCP используйте `validate_task({intake})` в core или `orient({intake})` в autonomous. При `NEEDS_CLARIFICATION` верните вопросы аналитику. При `READY_FOR_REVIEW` проверьте предложенный контракт, найденные реализации и команды тестов. Для подтверждения сохраните только объект `contract`, включая `analyst`.
+
+После запуска откройте `agent-run-snapshot RUN_ID --json`. В `verification.coverage` сохранены ID критериев. `checks_passed` не означает `accepted`: нужна независимая приёмка. При `source_changed` сверяйте `verification.sources`, обновите контракт и начните новый запуск.
+
 ## Что делать на каждом этапе
 
 | Этап | Действие агента | Что проверить в результате |

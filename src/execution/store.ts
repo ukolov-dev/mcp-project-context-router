@@ -1,3 +1,4 @@
+import { analystSchema, inspectSources, type Analyst } from '../task-validation/analyst.js';
 import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { closeSync, constants, existsSync, fstatSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -5,7 +6,8 @@ import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import matter from 'gray-matter';
 import { parseRecord, renderMarkdown } from '../storage/markdown.js';
 import { repoPaths } from '../storage/repo.js';
-import { redactSecrets } from '../storage/secrets.js';
+import { assertExecutionPath, checkRecordTree, redactExecutionText } from '../storage/guards.js';
+export { assertExecutionPath, checkRecordTree, redactExecutionText };
 import { nowCompactTimestamp } from '../storage/time.js';
 import { getVerificationPlan } from '../verification/verification.js';
 import { executionIdSchema, type CodeSnapshot } from './types.js';
@@ -14,23 +16,6 @@ export type ExecutionRecordKind = 'agent-runs' | 'acceptance-reviews' | 'verific
 const kinds: ExecutionRecordKind[] = ['agent-runs', 'acceptance-reviews', 'verification'];
 const metadataDirectory = /^\.project-context\/(?:active|drafts|archive|trash|indexes|cache)(?:\/|$)/;
 const gitLimit = 64 * 1024 * 1024;
-
-/** Reject symlink traversal before touching repository data. Missing leaves are allowed for writes. */
-export function assertExecutionPath(path: string): void {
-  const root = resolve(repoPaths().root);
-  const rel = relative(root, resolve(path));
-  if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) throw new Error('Execution path escapes repository boundary.');
-  let cursor = root;
-  for (const segment of rel.split(sep).filter(Boolean)) {
-    cursor = resolve(cursor, segment);
-    try {
-      if (lstatSync(cursor).isSymbolicLink()) throw new Error(`Execution storage cannot traverse symlink: ${relative(root, cursor)}`);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
-      throw error;
-    }
-  }
-}
 
 function recordDirectory(kind: ExecutionRecordKind, create = false): string {
   if (!kinds.includes(kind)) throw new Error('Unknown execution record kind.');
@@ -149,18 +134,9 @@ export function newExecutionId(prefix: string): string {
   return `${stamp}${String(sequence).padStart(3, '0')}`;
 }
 
-export function checkRecordTree(path: string): void {
-  assertExecutionPath(path);
-  if (!existsSync(path)) return;
-  for (const entry of readdirSync(path, { withFileTypes: true })) {
-    const child = resolve(path, entry.name);
-    assertExecutionPath(child);
-    if (entry.isDirectory()) checkRecordTree(child);
-  }
-}
-
 export function readTaskContract(taskId: string): {
   taskId: string; path: string; files: string[]; body: string; taskDigest: string;
+  analyst?: Analyst; sources?: ReturnType<typeof inspectSources>;
   acceptanceCriteria: Array<{ id: string; text: string }>; requiredChecks: string[];
 } {
   executionIdSchema.parse(taskId);
@@ -176,8 +152,19 @@ export function readTaskContract(taskId: string): {
   const criteriaSection = /^##\s+Acceptance Criteria\s*\r?\n([\s\S]*?)(?=^##\s|$(?![\s\S]))/m.exec(task.body)?.[1] ?? '';
   const acceptanceCriteria = criteriaSection.split(/\r?\n/).map((line) => line.trim().replace(/^[-*]\s+/, '')).filter((line) => Boolean(line) && !/^(?:none|нет\.?|to be confirmed\.?|-)$/i.test(line)).map((text, index) => ({ id: `AC-${index + 1}`, text }));
   const requiredChecks = [...new Set(getVerificationPlan({ id: taskId }).required.map((check) => check.command.trim()))];
-  const taskDigest = hash(JSON.stringify({ taskId, body: task.body, modules: task.modules, files: task.files, acceptanceCriteria, requiredChecks }));
-  return { taskId, files: task.files, path: relative(paths.root, taskPath).split(sep).join('/'), body: task.body, taskDigest, acceptanceCriteria, requiredChecks };
+  const analyst = task.frontmatter.analyst === undefined ? undefined : analystSchema.parse(task.frontmatter.analyst);
+  if (analyst) {
+    if (analyst.criteria.length !== acceptanceCriteria.length || analyst.criteria.some((c, i) =>
+      c.text !== acceptanceCriteria[i].text || c.checks.some(check => !requiredChecks.includes(check)))) {
+      throw new Error('Analyst criteria or verification plan changed. Reconfirm the Task Contract.');
+    }
+    analyst.criteria.forEach((c, i) => { acceptanceCriteria[i].id = c.id; });
+  } else if ((task.frontmatter.source as { kind?: string } | undefined)?.kind === 'analyst') {
+    throw new Error('Missing analyst source bindings.');
+  }
+  // Keep pre-0.15 digests identical. Pinned versions are part of the contract, live versions are not.
+  const taskDigest = hash(JSON.stringify({ taskId, body: task.body, modules: task.modules, files: task.files, acceptanceCriteria, requiredChecks, analyst }));
+  return { ...(analyst ? { analyst, sources: inspectSources(analyst.sources) } : {}), taskId, files: task.files, path: relative(paths.root, taskPath).split(sep).join('/'), body: task.body, taskDigest, acceptanceCriteria, requiredChecks };
 }
 
 export function executionGit(args: string[]): string {
@@ -266,10 +253,3 @@ export function captureCodeSnapshot(baseCommit: string): CodeSnapshot {
 }
 
 function hash(value: string | Buffer): string { return createHash('sha256').update(value).digest('hex'); }
-
-export function redactExecutionText(text: string): string {
-  return redactSecrets(text)
-    .split(repoPaths().root).join('<repo>')
-    .replace(/\/(?:Users|home)\/[^\s'"`<>]+/g, '<local-path>')
-    .replace(/[A-Za-z]:\\Users\\[^\s'"`<>]+/g, '<local-path>');
-}

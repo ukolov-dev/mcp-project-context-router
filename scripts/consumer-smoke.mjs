@@ -215,6 +215,15 @@ try {
   for (const name of ['explain', 'affected', 'path', 'get_operation_result']) assert(tools.tools.some(tool => tool.name === name));
   const graphResult = await client.callTool({ name: 'path', arguments: { from: 'example', to: 'exampleTarget' } });
   assert.equal(graphResult.structuredContent.status, 'found');
+  const intake = { goal: 'example', scope: ['Preserve behavior'], sources: [{ target: 'DIRECT' }],
+    criteria: [{ id: 'APP-1', text: 'Accept valid values', checks: ['node --test'] }] };
+  const intakeFile = '.project-context/indexes/intake.json';
+  writeFileSync(join(consumer, intakeFile), JSON.stringify(intake));
+  const handoff = json('task-intake', '--input', intakeFile);
+  assert.equal(handoff.status, 'READY_FOR_REVIEW');
+  assert(handoff.context.implementations.some(item => item.path === 'src/example.ts'));
+  const coreIntake = await client.callTool({ name: 'validate_task', arguments: { intake } });
+  assert.deepEqual(coreIntake.structuredContent.contract, handoff.contract);
   const diagnostic = await client.callTool({ name: 'context_doctor', arguments: {} });
   assert.equal(diagnostic.structuredContent.detail, 'summary');
   assert(JSON.stringify(diagnostic.content).length < 500);
@@ -230,6 +239,9 @@ try {
     env: { ...env, PROJECT_CONTEXT_TOOL_PROFILE: 'autonomous' }, stderr: 'pipe' }));
   assert.deepEqual((await client.listTools()).tools.map(tool => tool.name),
     ['orient', 'explore', 'trace', 'remember', 'checkpoint', 'verify', 'review']);
+  const autonomousIntake = await client.callTool({ name: 'orient', arguments: { intake } });
+  assert.deepEqual(autonomousIntake.structuredContent.contract, handoff.contract);
+  checked('Analyst task intake returns matching pinned contracts from installed CLI, core and autonomous MCP');
   const proposal = await client.callTool({ name: 'remember', arguments: { type: 'project', title: 'Example usage',
     summary: 'Synthetic consumer note', links: [{ target: 'DIRECT', relation: 'references' }] } });
   assert.equal(proposal.structuredContent.requiresHumanReview, true);
@@ -270,6 +282,7 @@ try {
   }
   checked('Installed ZCode/DSH configs launch the consumer core MCP; client skills, optional DSH hooks and custom-file preservation work');
   writeFileSync(join(output, 'mcp-stderr.log'), serverErrors);
+  checkAnalystDrift(installed);
   report.status = 'OK';
 } catch (error) {
   report.status = 'FAILED';
@@ -280,4 +293,56 @@ try {
   writeFileSync(join(output, 'report.json'), JSON.stringify(report, null, 2) + '\n');
   process.stdout.write(JSON.stringify(report, null, 2) + '\n');
   rmSync(scratch, { recursive: true, force: true });
+}
+
+/** Prove that changing an analyst record alone invalidates the installed CLI's passing evidence. */
+function checkAnalystDrift(installed) {
+  const cwd = join(scratch, 'handoff');
+  const write = (file, data) => writeFileSync(join(cwd, file), data);
+  const cli = (...args) => JSON.parse(run(process.execPath, [join(installed, 'bin/project-context'), '--json', ...args], cwd));
+  function input(data) { write('payload.json', JSON.stringify(data)); return ['--input', 'payload.json']; }
+  mkdirSync(join(cwd, '.project-context/active/requirements'), { recursive: true });
+  mkdirSync(join(cwd, 'src'));
+  run('git', ['init', '-q'], cwd);
+  write('.project-context/project.yaml', 'project:\n  name: Timeout\nmodules:\n  app:\n    path: src\n    playbooks: []\n');
+  write('.gitignore', '.project-context/active/\n.project-context/indexes/\npayload.json\n');
+  write('src/timeout.cjs', 'module.exports = elapsed => elapsed >= 30;');
+  write('session.test.cjs', `const expired = require('./src/timeout.cjs');
+    const assert = require('node:assert/strict');
+    require('node:test')('idle boundary', () => { assert.equal(expired(29), false); assert.equal(expired(30), true); });`);
+  run('git', ['add', '.'], cwd);
+  run('git', ['-c', 'user.email=test@example.test', '-c', 'user.name=Fixture', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'sample'], cwd);
+  const id = 'REQUIREMENT-20260101-110000-001', task = 'TASK-20260101-110000-001';
+  const change = n => write(`.project-context/active/requirements/${id}.md`,
+    `---\nid: ${id}\ntype: requirement\nstatus: active\ntitle: Timeout\ncreated_at: '2026-01-01'\n---\nExpire after ${n} idle minutes.\n`);
+  change(30);
+  const result = cli('task-intake', ...input({ goal: 'Session timeout', scope: ['Idle expiry'], sources: [{ target: id }],
+    criteria: [{ id: 'EXP-9', text: 'Expire at 30 minutes', checks: ['node --test'] }] }));
+  assert.equal(result.status, 'READY_FOR_REVIEW');
+  cli('confirm-task', task, ...input(result.contract));
+  cli('start-work', task);
+  const { id: runId, requiredChecks } = cli('create-agent-run', task, '--executor', 'worker');
+  for (const step of ['implementing', 'verifying']) cli('transition-agent-run', runId, step);
+  const snapshot = () => cli('agent-run-snapshot', runId);
+  const before = snapshot();
+  cli('index');
+  assert(requiredChecks.includes('node --test'));
+  const checks = requiredChecks.map(command => {
+    if (command === 'node --test') run(process.execPath, ['--test'], cwd);
+    else if (command.endsWith(' lint')) cli('lint');
+    else if (command.endsWith(' index --check')) cli('index', '--check');
+    else assert.fail(`Unexpected check: ${command}`);
+    return { command, status: 'passed' };
+  });
+  const evidence = cli('record-run-verification', ...input({ runId, expectedCodeDigest: before.codeDigest, checks,
+    completion: 'complete', summary: 'Executed timeout boundary and checks' }));
+  assert.equal(snapshot().verification.coverage[0].status, 'checks_passed');
+  change(15);
+  const after = snapshot();
+  assert.equal(after.codeDigest, before.codeDigest);
+  assert.equal(after.verification.evidence[0].freshness, 'stale');
+  assert.equal(after.verification.coverage[0].status, 'source_changed');
+  assert.throws(() => cli('transition-agent-run', runId, 'reviewing', ...input({ evidenceIds: [evidence.id] })),
+    error => error.status !== 0 && error.stdout.includes('sources stale'));
+  checked('Installed CLI rejects review after a 30 to 15 minute analyst edit with unchanged code and a passing node --test');
 }

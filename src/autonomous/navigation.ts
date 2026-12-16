@@ -1,3 +1,4 @@
+import { assessIntake, intakeSchema } from '../task-validation/analyst.js';
 import { z } from 'zod';
 import { selectPlaybooks } from '../context-pack/playbooks.js';
 import { inferModulesFromQuery } from '../storage/inference.js';
@@ -12,8 +13,9 @@ import { affectedSymbols, explainSymbol, symbolPath } from '../symbol-graph/grap
 import { getDocumentOutline, getDocumentTree, readDocumentSection } from '../tree-docs/tree-docs.js';
 import { checkMemoryPaths, graphInput, traceMemory } from './memory.js';
 
-export const orientInput = z.object({ operationId: z.string().uuid().optional(), taskId: executionIdSchema.optional() });
-export function orient({ taskId }: z.infer<typeof orientInput>) {
+export const orientInput = z.object({ intake: intakeSchema.optional(), operationId: z.string().uuid().optional(), taskId: executionIdSchema.optional() });
+export function orient({ taskId, intake }: z.infer<typeof orientInput>) {
+  if (intake) return taskIntake(intake);
   const config = loadProjectConfig();
   const runs = listAgentRuns({ taskId });
   return { project: config.project.name, purpose: config.project.purpose,
@@ -22,6 +24,13 @@ export function orient({ taskId }: z.infer<typeof orientInput>) {
     documents: getDocumentTree({ limit: 30 }),
     runs: runs.slice(0, 10).map(({ id, taskId, status, revision, checkpoints }) => ({ id, taskId, status, revision, checkpoints: checkpoints?.length ?? 0 })),
     moreRuns: runs.length > 10, guidance: 'Use checkpoint(runId) to resume. Follow project rules; use CLI for task confirmation, execution transitions, evidence and independent acceptance.' };
+}
+
+/** Route a prepared task to existing code and tests without persisting or rewriting its requirements. */
+export async function taskIntake(input: z.input<typeof intakeSchema>) {
+  const result = assessIntake(input);
+  const context = result.contract ? await explore({ question: result.contract.goal, files: result.contract.files, limit: 6 }) : null;
+  return { ...result, context };
 }
 
 export const exploreInput = z.object({

@@ -17,6 +17,10 @@ rebuildable search index. Your agent runs the tests; Router records the results.
 
 <br clear="both">
 
+**Already have an analyst-approved task?** [Check the handoff](docs/analyst-handoff.md),
+find existing implementations, and keep the analyst’s criterion IDs through independent review.
+A changed local requirement invalidates previous observations even when the code did not change.
+
 ## Quick start
 
 In a Git repository with Node.js **22.13+**, npm and a `package.json`, replace
@@ -24,7 +28,7 @@ In a Git repository with Node.js **22.13+**, npm and a `package.json`, replace
 (the package is not on the npm registry).
 
 ```bash
-npm install --save-dev --save-exact https://github.com/ukolov-dev/mcp-project-context-router/releases/download/v0.14.0/mcp-project-context-router-0.14.0.tgz
+npm install --save-dev --save-exact https://github.com/ukolov-dev/mcp-project-context-router/releases/download/v0.15.0/mcp-project-context-router-0.15.0.tgz
 npx project-context init --name "Example Project" --module app:src
 npx project-context index
 npx project-context doctor --json
@@ -55,7 +59,7 @@ This example assumes the project has a linked decision, a recorded run and verif
 
 **Start with `core`** for Tree docs, context packs, task contracts and verification.
 Choose [**`autonomous`**](#long-running-agents-optional) for a smaller tool set with
-source links and resumable checkpoints. See [what changed in 0.14.0](CHANGELOG.md).
+source links and resumable checkpoints. See [what changed in 0.15.0](CHANGELOG.md).
 
 ## Long-running agents (optional)
 
