@@ -7,12 +7,16 @@ const source = dirname(fileURLToPath(import.meta.url));
 const output = join(source, 'dist');
 const repo = 'https://github.com/ukolov-dev/mcp-project-context-router';
 const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
-const release = `${repo}/releases/tag/v${version}`;
+const notes = JSON.parse(readFileSync(join(source, 'content/releases.json'), 'utf8'));
+const changelog = readFileSync(join(source, '../CHANGELOG.md'), 'utf8');
+const releases = [...changelog.matchAll(/^## \[(\d+\.\d+\.\d+)\] - (\d{4}-\d{2}-\d{2})$/gm)]
+  .map(([, tag, date]) => ({ tag, date }));
+if (releases[0]?.tag !== version) throw new Error(`Expected ${version} at the top of CHANGELOG.md`);
 const packageUrl = `${repo}/releases/download/v${version}/mcp-project-context-router-${version}.tgz`;
 const pages = ['quickstart', 'configuration', 'context-pack', 'workflow', 'reference', 'upgrading'];
 const text = {
   en: { docs: 'Documentation', topics: ['Quick start', 'Project configuration', 'Context packs', 'Agent workflow', 'Tools and records', 'Upgrading and troubleshooting'],
-    title: 'Project memory<br>for coding agents.', intro: 'Give your agent the decisions behind the code, the last checkpoint and the tests that still need to run. A local CLI and MCP server, backed by files in your repository.', start: 'Get started', seeWorkflow: 'Choose a profile', releaseNotes: 'Release notes',
+    title: 'Project memory<br>for coding agents.', intro: 'Give your agent the decisions behind the code, the last checkpoint and the tests that still need to run. A local CLI and MCP server, backed by files in your repository.', start: 'Get started', seeWorkflow: 'Choose a profile', releaseNotes: 'Release notes', latest: 'Latest release', download: 'Download .tgz', history: 'All versions', upgrade: 'How to upgrade',
     illustration: 'Example · autonomous', problem: 'Why am I signed out after 15 minutes?', phase: 'Inspect a stage of the example',
     panels: [
       ['Sources', 'trace({ symbol: "isExpired" })', [['Linked decision', 'Sign out after 30 minutes of inactivity.'], ['Source file', 'src/auth/session.ts'], ['What the agent finds', 'The code uses 15 minutes.']]],
@@ -26,7 +30,7 @@ const text = {
     explore: 'Find your next step.', topicDescriptions: ['Install and connect an MCP client.','Choose modules, stacks and verification commands.','Follow the diagram, try a request and read the result.','Tasks, context packs, skills and hooks.','Understand tools and durable project memory.','Update safely and check your configuration.'],
     copy: 'Copy', copied: 'Copied', failed: 'Select and copy the code manually', skip: 'Skip to content', toc: 'On this page', next: 'Next', source: 'Edit this page', overview: 'Project overview' },
   ru: { docs: 'Документация', topics: ['Быстрый старт', 'Настройка проекта', 'Пакет контекста', 'Работа с агентом', 'Инструменты и записи', 'Обновление и диагностика'],
-    title: 'Память проекта<br>для ИИ-агентов.', intro: 'Агент видит, почему код устроен именно так, где остановилась работа и какие тесты пора повторить. Локальные CLI и MCP-сервер читают файлы вашего репозитория.', start: 'Быстрый старт', seeWorkflow: 'Выбрать профиль', releaseNotes: 'Что нового',
+    title: 'Память проекта<br>для ИИ-агентов.', intro: 'Агент видит, почему код устроен именно так, где остановилась работа и какие тесты пора повторить. Локальные CLI и MCP-сервер читают файлы вашего репозитория.', start: 'Быстрый старт', seeWorkflow: 'Выбрать профиль', releaseNotes: 'Что нового', latest: 'Последний релиз', download: 'Скачать .tgz', history: 'Все версии', upgrade: 'Как обновиться',
     illustration: 'Пример · autonomous', problem: 'Почему через 15 минут нужно снова входить?', phase: 'Выберите этап примера',
     panels: [
       ['Источники', 'trace({ symbol: "isExpired" })', [['Решение команды', 'Завершать сеанс после 30 минут бездействия.'], ['Связанный файл', 'src/auth/session.ts'], ['Что нашёл агент', 'В коде задан порог в 15 минут.']]],
@@ -48,8 +52,9 @@ const code = (body, lang, label='') => `<div class="code-block">${label ? `<div 
 function shell(lang, file, title, body, description) {
   const t = text[lang], other = lang === 'en' ? 'ru' : 'en';
   const paired = file.replace(new RegExp(`^${lang}/`), `${other}/`);
-  const header = `<header class="header"><div class="header-inner"><a class="brand" href="${href(file, `${lang}/index.html`)}">Project Context Router</a><nav aria-label="${t.docs}"><a href="${href(file, `${lang}/docs/quickstart.html`)}">${t.docs}</a><a href="${repo}">GitHub</a><div class="languages" aria-label="Language"><a lang="en" hreflang="en" ${lang === 'en' ? 'aria-current="page"' : ''} href="${href(file, file.replace(/^ru\//, 'en/'))}">EN</a><span aria-hidden="true">/</span><a lang="ru" hreflang="ru" ${lang === 'ru' ? 'aria-current="page"' : ''} href="${href(file, file.replace(/^en\//, 'ru/'))}">RU</a></div></nav></div></header>`;
-  const footer = `<footer class="footer"><a class="brand" href="${href(file, `${lang}/index.html`)}">Project Context Router</a><div><a href="${href(file, `${lang}/docs/quickstart.html`)}">${t.docs}</a><a href="${repo}">GitHub</a><a lang="en" href="${href(file, file.replace(/^ru\//,'en/'))}">English</a><a lang="ru" href="${href(file, file.replace(/^en\//,'ru/'))}">Русский</a></div></footer>`;
+  const releaseLink = `<a href="${href(file, `${lang}/releases.html`)}">${t.releaseNotes}</a>`;
+  const header = `<header class="header"><div class="header-inner"><a class="brand" href="${href(file, `${lang}/index.html`)}">Project Context Router</a><nav aria-label="${t.docs}"><a href="${href(file, `${lang}/docs/quickstart.html`)}">${t.docs}</a>${releaseLink}<a href="${repo}">GitHub</a><div class="languages" aria-label="Language"><a lang="en" hreflang="en" ${lang === 'en' ? 'aria-current="page"' : ''} href="${href(file, file.replace(/^ru\//, 'en/'))}">EN</a><span aria-hidden="true">/</span><a lang="ru" hreflang="ru" ${lang === 'ru' ? 'aria-current="page"' : ''} href="${href(file, file.replace(/^en\//, 'ru/'))}">RU</a></div></nav></div></header>`;
+  const footer = `<footer class="footer"><a class="brand" href="${href(file, `${lang}/index.html`)}">Project Context Router</a><div><a href="${href(file, `${lang}/docs/quickstart.html`)}">${t.docs}</a>${releaseLink}<a href="${repo}">GitHub</a><a lang="en" href="${href(file, file.replace(/^ru\//,'en/'))}">English</a><a lang="ru" href="${href(file, file.replace(/^en\//,'ru/'))}">Русский</a></div></footer>`;
   return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(title)} · Project Context Router</title><meta name="description" content="${escape(description)}"><link rel="alternate" hreflang="${other}" href="${href(file,paired)}"><link rel="stylesheet" href="${href(file,'assets/site.css')}"><link rel="icon" href="${href(file,'assets/favicon.svg')}"><script src="${href(file,'assets/site.js')}" defer></script></head><body data-copy="${t.copy}" data-copied="${t.copied}" data-copy-failed="${t.failed}"><a class="skip" href="#content">${t.skip}</a>${header}${body}${footer}<span class="sr-only" role="status" aria-live="polite" id="copy-status"></span></body></html>`;
 }
 function home(lang) {
@@ -75,13 +80,41 @@ function home(lang) {
   // Display wraps the command visually; copy remains a valid single shell line.
   const commands=`npm install --save-dev --save-exact ${packageUrl}\nnpx project-context init --name "Example Project" --module app:src\nnpx project-context index\nnpx project-context doctor --json`;
   const body=`<main id="content" tabindex="-1" class="home">
-    <section class="hero"><div><a class="release-link" href="${release}">v${escape(version)} · ${t.releaseNotes}${arrow}</a><h1>${t.title}</h1><p class="hero-intro">${t.intro}</p><div class="actions"><a class="button" href="#install">${t.start}${arrow}</a><a class="text-action" href="#workflow">${t.seeWorkflow}${arrow}</a></div><p class="clients">${clients}</p></div>${example}</section>
+    <section class="hero"><div><a class="release-link" href="releases.html">v${escape(version)} · ${t.releaseNotes}${arrow}</a><h1>${t.title}</h1><p class="hero-intro">${t.intro}</p><div class="actions"><a class="button" href="#install">${t.start}${arrow}</a><a class="text-action" href="#workflow">${t.seeWorkflow}${arrow}</a></div><p class="clients">${clients}</p></div>${example}</section>
     <div class="stacks"><p>${t.local}</p><p aria-label="${t.languages}">TypeScript / JavaScript · Java · C# · Python · Go · Rust · Markdown</p></div>
     <section class="workflow" id="workflow"><h2>${t.workflow}</h2><div class="profiles">${profiles}</div></section>
     <section class="getting-started" id="install"><div><h2>${t.install}</h2><p>${t.installIntro}</p><a class="guide-link" href="docs/quickstart.html">${t.guide}${arrow}</a></div>${code(commands,lang,'bash')}</section>
     <section class="explore"><h2>${t.explore}</h2><nav aria-label="${t.docs}">${pages.map((page,i)=>`<a class="doc-row" href="docs/${page}.html"><span class="number" aria-hidden="true">0${i+1}</span><span class="doc-title">${t.topics[i]}${arrow}</span><span class="doc-description">${t.topicDescriptions[i]}</span></a>`).join('')}</nav></section>
   </main>`;
   return shell(lang,file,t.overview,body,t.intro);
+}
+function releaseArchive(lang) {
+  const t = text[lang];
+  const format = new Intl.DateTimeFormat(lang, { dateStyle: 'long', timeZone: 'UTC' });
+  const navigation = releases.map(({ tag }) => `<a href="#v${tag}">v${tag}</a>`).join('');
+  const entries = releases.map(({ tag, date }) => {
+    const entry = notes[tag]?.[lang];
+    if (!Array.isArray(entry) || entry.length < 2 || entry.some(line => typeof line !== 'string' || !line.trim())) {
+      throw new Error(`Missing ${lang} release notes for ${tag} in site/content/releases.json`);
+    }
+    const [title, ...changes] = entry;
+    const latest = tag === version;
+    const actions = latest ? `<a class="button" href="${packageUrl}">${t.download}</a>
+      <a href="${repo}/releases/download/v${version}/SHA256SUMS">SHA256SUMS</a>
+      <a href="docs/upgrading.html">${t.upgrade}</a>` : '';
+    return `<article id="v${tag}" class="release-entry${latest ? ' latest' : ''}">
+      <div class="release-meta"><a href="#v${tag}">v${tag}</a>
+        <time datetime="${date}">${format.format(new Date(date))}</time>${latest ? `<strong>${t.latest}</strong>` : ''}</div>
+      <h2>${escape(title)}</h2>
+      ${changes.map(line => `<p>${escape(line)}</p>`).join('')}
+      <div class="release-actions">${actions}<a href="${repo}/releases/tag/v${tag}">GitHub ↗</a></div>
+    </article>`;
+  }).join('');
+  const body = `<main id="content" tabindex="-1" class="archive">
+    <h1>${t.releaseNotes}</h1>
+    <nav aria-label="${t.history}"><h2>${t.history}</h2>${navigation}</nav>
+    <div>${entries}</div></main>`;
+  return shell(lang, `${lang}/releases.html`, t.releaseNotes, body, notes[version][lang][0]);
 }
 function document(lang,id,index) {
   const t=text[lang], file=`${lang}/docs/${id}.html`;
@@ -107,8 +140,9 @@ function document(lang,id,index) {
 rmSync(output,{recursive:true,force:true});mkdirSync(output,{recursive:true});cpSync(join(source,'assets'),join(output,'assets'),{recursive:true});
 for(const lang of ['en','ru']) {
   mkdirSync(join(output,lang,'docs'),{recursive:true});writeFileSync(join(output,lang,'index.html'),home(lang));
+  writeFileSync(join(output,lang,'releases.html'),releaseArchive(lang));
   for(const [index,id] of pages.entries())writeFileSync(join(output,lang,'docs',`${id}.html`),document(lang,id,index));
 }
 writeFileSync(join(output,'index.html'),'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Project Context Router</title><meta http-equiv="refresh" content="0;url=en/"></head><body><a href="en/">English</a> · <a href="ru/">Русский</a></body></html>');
 writeFileSync(join(output,'.nojekyll'),'');
-console.log(`Built 2 landing pages and ${pages.length * 2} localized documentation pages in site/dist.`);
+console.log(`Built 2 landing pages, 2 release archives and ${pages.length * 2} localized documentation pages in site/dist.`);

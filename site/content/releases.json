@@ -1,0 +1,66 @@
+{
+  "0.14.0": {
+    "ru": ["Память проекта и продолжение работы", "Включите профиль autonomous, чтобы работать через семь инструментов. Профиль core остаётся стандартным.", "trace связывает символы с записями о файле и показывает, менялись ли источники. remember сохраняет предложение как черновик для отдельной проверки.", "checkpoint помогает продолжить задачу в новой сессии. verify и review показывают устаревшие проверки и изменения вне списка файлов задачи, но не заменяют приёмку."],
+    "en": ["Project memory and resumable runs", "Opt into the seven-tool autonomous profile or keep core as your default.", "trace connects symbols to file-level records and shows whether linked sources have changed. remember saves a draft for separate review.", "Resume work in another session with checkpoint. Use verify and review to spot stale checks and changes outside the task’s file list. Neither grants approval."]
+  },
+  "0.13.1": {
+    "ru": ["Актуальность проверок и размер контекста", "Архивные результаты отмечаются как недоступные. При расчёте бюджета Router учитывает метаданные кэша и явно запрошенные пути, не попавшие в пакет."],
+    "en": ["Evidence freshness and context size", "Archived evidence is marked unavailable. Context budgets now account for cache metadata and report explicitly requested paths omitted from the pack."]
+  },
+  "0.13.0": {
+    "ru": ["Приоритет явно указанных файлов", "Router сохраняет запрошенные пути, сокращая выдержки и менее важные результаты. Снимок запуска показывает, какие проверки относятся к текущему коду и задаче."],
+    "en": ["Explicit files take priority", "Router trims excerpts and lower-priority results to retain requested file paths. Run snapshots show which checks cover the current task and code."]
+  },
+  "0.12.2": {
+    "ru": ["Меньше лишних инструментов", "Без привязки к Portal четыре операции чтения скрыты вне профиля full. Для обновления индекса вместо неработавшей команды capture-commit используйте index --changed."],
+    "en": ["Fewer irrelevant tools", "Outside full, four Portal read tools are hidden until a project is bound. Use index --changed in place of the removed capture-commit placeholder."]
+  },
+  "0.12.1": {
+    "ru": ["Защита записей и исправления Portal", "Router проверяет пути до записи контракта и не перезаписывает действующие записи при восстановлении из архива. Таймаут Portal охватывает и чтение ответа."],
+    "en": ["Safer records and Portal fixes", "Router validates contract paths before writing and prevents overwrites on archive restore. Portal timeouts now cover reading the response body."]
+  },
+  "0.12.0": {
+    "ru": ["Связи символов и фоновые операции MCP", "Для TypeScript и JavaScript появились explain, affected и path. Если операция длится больше пяти секунд, проверяйте её статус по идентификатору вместо повторного вызова."],
+    "en": ["Symbol navigation and background MCP operations", "Explore TypeScript and JavaScript with explain, affected and path. For operations taking over five seconds, poll the returned ID instead of resubmitting the call."]
+  },
+  "0.11.0": {
+    "ru": ["Навигация по документации", "CLI и MCP позволяют пройти от карты проекта к оглавлению и прочитать отдельный раздел с номерами строк, не загружая документ целиком."],
+    "en": ["Tree docs navigation", "Use the CLI or MCP to navigate from a project map to an outline and read a section with source line numbers instead of loading the entire document."]
+  },
+  "0.10.1": {
+    "ru": ["Точный подбор контекста по задаче", "При сборке пакета и проверке задачи точное совпадение идентификатора и явные файлы имеют приоритет перед совпадением по модулю."],
+    "en": ["Task-aware context selection", "Task validation and context packs prioritize exact task keys and explicitly scoped files before falling back to module matches."]
+  },
+  "0.10.0": {
+    "ru": ["Подключение ZCode и DeepSeek Harness", "Команда init --client создаёт настройки для выбранного клиента и сохраняет существующие файлы. Добавлены инструкции для Codex, ZCode и DeepSeek Harness."],
+    "en": ["ZCode and DeepSeek Harness setup", "Use init --client to configure a client without replacing existing files. Setup guides cover Codex, ZCode and DeepSeek Harness."]
+  },
+  "0.9.0": {
+    "ru": ["Хуки Codex и переносимый процесс работы", "Флаги --with-hooks и --with-skills подключают дополнительные инструкции и проверки. Хук Stop проверяет актуальность результатов, но не запускает тесты за агента."],
+    "en": ["Codex hooks and portable workflows", "Enable optional instructions and checks with --with-hooks and --with-skills. The Stop hook checks evidence freshness without running tests for the agent."]
+  },
+  "0.8.0": {
+    "ru": ["Экспериментальный поиск FTS5", "Полнотекстовый поиск включается для отдельного запроса. Если SQLite собран без FTS5, Router использует стандартный поиск и предупреждает об этом."],
+    "en": ["Experimental FTS5 search", "Opt into full-text search per request. If SQLite lacks FTS5, Router falls back to the standard engine and reports a warning."]
+  },
+  "0.7.1": {
+    "ru": ["Восстановление поискового индекса", "Router восстанавливает отсутствующий или повреждённый индекс SQLite. Если хранилище индекса недоступно, пакет можно собрать из Markdown."],
+    "en": ["Search index recovery", "Router rebuilds a missing or corrupt SQLite index and can assemble a context pack from Markdown when index storage is unavailable."]
+  },
+  "0.7.0": {
+    "ru": ["Настройка маршрутизации и проверок", "Router объясняет выбор модулей, отмечает файлы вне настроенных путей и отличает обязательные проверки от дополнительных."],
+    "en": ["Routing and verification controls", "Router explains module selection, flags files outside configured paths and distinguishes required checks from optional ones."]
+  },
+  "0.6.0": {
+    "ru": ["От исследования к бэклогу", "Сохраняйте ход обсуждения, выводы и открытые вопросы отдельно от задач. Передавайте результат в бэклог как связанный черновик."],
+    "en": ["From research to backlog", "Keep discussions, conclusions and open questions separate from implementation tasks. Hand off the findings as a linked backlog draft."]
+  },
+  "0.5.1": {
+    "ru": ["Пути Windows и проверка перед коммитом", "Исправлена фильтрация бэклога в Windows. Команда hooks install подключает проверку проекта перед коммитом."],
+    "en": ["Windows paths and pre-commit checks", "Fixed backlog filtering on Windows. The hooks install command enables project validation before a commit."]
+  },
+  "0.5.0": {
+    "ru": ["Первый релиз: выполнение и приёмка задач", "Появились отслеживание запусков, приёмка на основе результатов проверок и дополнительный CLI для внешних исполнителей."],
+    "en": ["First release: task execution and acceptance", "Introduced task execution tracking, evidence-based acceptance and an optional CLI runner for external commands."]
+  }
+}

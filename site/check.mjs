@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 const output = join(dirname(fileURLToPath(import.meta.url)), 'dist');
 const files = readdirSync(output, { recursive: true }).filter(file => file.endsWith('.html'));
-assert.equal(files.length, 15, 'Expected root, two landing pages and twelve docs');
+assert.equal(files.length, 17, 'Expected root, two landing pages, two release archives and twelve docs');
 const decode = value => value.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
 for (const file of files) {
   const html = readFileSync(join(output, file), 'utf8');
@@ -16,7 +16,7 @@ for (const file of files) {
     assert(html.includes(`<html lang="${lang}">`), `Wrong locale: ${file}`);
     assert.equal((html.match(/<h1[ >]/g) ?? []).length, 1, `Expected one h1: ${file}`);
     if (file.endsWith(`${sep}index.html`)) {
-      assert(html.includes(`/releases/tag/v${version}`), `Missing current release link: ${file}`);
+      assert(html.includes('class="release-link" href="releases.html"'), `Missing release archive: ${file}`);
       assert(html.includes(`mcp-project-context-router-${version}.tgz`), `Wrong install version: ${file}`);
       assert(html.includes('ZCode') && html.includes('DeepSeek Harness'), `Missing supported clients: ${file}`);
       assert.equal((html.match(/class="doc-row"/g) ?? []).length, 6, `Missing documentation entry points: ${file}`);
@@ -42,6 +42,17 @@ for (const file of files) {
       const diagram = readFileSync(join(output, 'assets', `context-pack-${lang}.svg`), 'utf8');
       assert(diagram.includes(`lang="${lang}"`) && diagram.includes('<title') && diagram.includes('<desc'), `Missing diagram description: ${file}`);
       assert(!/<script|<foreignObject|https?:|onload=/i.test(diagram.replace('http://www.w3.org/2000/svg', '')), `Unexpected active diagram content: ${file}`);
+    }
+    if (file.endsWith(`${sep}releases.html`)) {
+      assert(html.includes(`id="v${version}" class="release-entry latest"`), `Wrong latest version: ${file}`);
+      for (const asset of [`mcp-project-context-router-${version}.tgz`, 'SHA256SUMS']) {
+        assert(html.includes(`/releases/download/v${version}/${asset}`), `Missing ${asset}: ${file}`);
+      }
+      const tags = [...html.matchAll(/<article id="v([\d.]+)"/g)].map(match => match[1]);
+      assert.equal(new Set(tags).size, tags.length, `Duplicate release: ${file}`);
+      for (const tag of tags) {
+        assert(html.includes(`href="#v${tag}"`) && html.includes(`/releases/tag/v${tag}"`), `Missing links for ${tag}: ${file}`);
+      }
     }
     const other = lang === 'en' ? 'ru' : 'en';
     const paired = relative(dirname(join(output, file)), join(output, file.replace(lang + sep, other + sep))).split(sep).join('/');

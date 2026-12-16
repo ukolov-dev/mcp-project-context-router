@@ -7,7 +7,7 @@
 **Project memory for coding agents.** Find the decision behind a line of code,
 resume a task in another session, and see which checks still apply after an edit.
 
-[Quick start](#quick-start) · [Connect an agent](#connect-your-coding-agent) · [Stack examples](#configure-your-project-stack) · [English docs](https://ukolov-dev.github.io/mcp-project-context-router/en/) · [Русский](https://ukolov-dev.github.io/mcp-project-context-router/ru/) · [Releases](https://github.com/ukolov-dev/mcp-project-context-router/releases)
+[Quick start](#quick-start) · [Connect an agent](#connect-your-coding-agent) · [Stack examples](#configure-your-project-stack) · [English docs](https://ukolov-dev.github.io/mcp-project-context-router/en/) · [Русский](https://ukolov-dev.github.io/mcp-project-context-router/ru/) · [Release notes](https://ukolov-dev.github.io/mcp-project-context-router/en/releases.html) · [Что нового](https://ukolov-dev.github.io/mcp-project-context-router/ru/releases.html)
 
 Project Context Router is a local CLI and [MCP server](https://modelcontextprotocol.io/).
 Project knowledge lives in Markdown and YAML alongside the code. SQLite is a
@@ -674,7 +674,7 @@ See [SECURITY.md](SECURITY.md) for vulnerability reporting.
 
 Working on Router? Start with the [repository context map](docs/context-map.md).
 Edit both translations in `site/content/en` and `site/content/ru`. The homepage
-is rendered by `site/build.mjs`. After `npm ci`, preview the site locally:
+is rendered by `site/build.mjs`. Release dates and order come from `CHANGELOG.md`; add both summaries to `site/content/releases.json` for each new version. After `npm ci`, preview the site locally:
 
 ```bash
 npm run site:build
