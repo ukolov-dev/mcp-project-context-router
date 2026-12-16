@@ -4,28 +4,128 @@
 [![Node.js 22.13+](https://img.shields.io/badge/Node.js-22.13%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![MCP](https://img.shields.io/badge/Model_Context_Protocol-server-5A67D8)](https://modelcontextprotocol.io/)
 
-**Tree docs for coding agents: a project map that leads to the documents,
-sections, code, and checks needed for a task.**
+**Project memory for coding agents.** Find the decision behind a line of code,
+resume a task in another session, and see which checks still apply after an edit.
 
-Project Context Router supports this approach with a local-first CLI and
-[Model Context Protocol](https://modelcontextprotocol.io/) server. Keep project
-knowledge in reviewable Markdown and YAML, then retrieve task-focused context
-packs with source paths, selection reasons, and token-budget warnings. Task
-contracts, reuse scans, backlog workflows, and verification evidence support
-the work around that context.
+[Quick start](#quick-start) · [Connect an agent](#connect-your-coding-agent) · [Stack examples](#configure-your-project-stack) · [English docs](https://ukolov-dev.github.io/mcp-project-context-router/en/) · [Русский](https://ukolov-dev.github.io/mcp-project-context-router/ru/) · [Release notes](https://ukolov-dev.github.io/mcp-project-context-router/en/releases.html) · [Что нового](https://ukolov-dev.github.io/mcp-project-context-router/ru/releases.html)
 
-Markdown, YAML, and source code remain the sources of truth. SQLite is a
-rebuildable retrieval index.
+Project Context Router is a local CLI and [MCP server](https://modelcontextprotocol.io/).
+Project knowledge lives in Markdown and YAML alongside the code. SQLite is a
+rebuildable search index. Your agent runs the tests; Router records the results.
 
-> Status: active development. The current package is
-> `mcp-project-context-router@0.14.0`, requires Node.js 22.13 or newer, and is distributed
-> from source or a versioned tarball. It is not currently published to an npm
-> registry.
+## Quick start
 
-[Version 0.14.0](CHANGELOG.md) adds an opt-in seven-tool profile for [long-running agents](#long-running-agents-optional).
+In a Git repository with Node.js **22.13+**, npm and a `package.json`, replace
+`src` with your source directory. Install the versioned GitHub release directly
+(the package is not on the npm registry).
 
-See the [changelog](CHANGELOG.md) and [GitHub releases](https://github.com/ukolov-dev/mcp-project-context-router/releases)
-for versioned changes and installable tarballs.
+```bash
+npm install --save-dev --save-exact https://github.com/ukolov-dev/mcp-project-context-router/releases/download/v0.14.0/mcp-project-context-router-0.14.0.tgz
+npx project-context init --name "Example Project" --module app:src
+npx project-context index
+npx project-context doctor --json
+```
+
+Try a first lookup. Replace the example question with one about your code:
+
+```bash
+npx project-context pack "Where does a session expire?" --explain
+```
+
+Inspect the selected paths and selection reasons. If the files are off target,
+check module paths and source globs in `.project-context/project.yaml`.
+[Connect your client](#connect-your-coding-agent) to use the same project over MCP.
+`init` preserves existing configuration; skills and hooks are optional.
+
+## One task across two sessions
+
+> **Example:** A user is signed out after 15 minutes. Is that a bug?
+
+| Question | What the agent can inspect |
+| --- | --- |
+| What was agreed? | A project decision specifies **30 minutes of inactivity**. Follow its file link to `src/auth/session.ts` and check the implementation. |
+| Where did we stop? | The last checkpoint says the timeout was updated. The next step is to test the exact 30-minute boundary. |
+| Can we trust the last test run? | The code changed after the evidence was recorded. Router marks it `stale`; rerun the check before relying on it. |
+
+This example assumes the project has a linked decision, a recorded run and verification evidence. Router does not infer a policy from the code or recover a chat transcript.
+
+**Start with `core`** for Tree docs, context packs, task contracts and verification.
+Choose [**`autonomous`**](#long-running-agents-optional) for a smaller tool set with
+source links and resumable checkpoints. See [what changed in 0.14.0](CHANGELOG.md).
+
+## Long-running agents (optional)
+
+Set `PROJECT_CONTEXT_TOOL_PROFILE=autonomous` on the MCP server and reconnect to use
+`orient`, `explore`, `trace`, `remember`, `checkpoint`, `verify` and `review`.
+Navigate from symbols to file-level requirements, propose source-linked drafts,
+resume runs after a restart and check for scope drift or stale verification.
+This profile needs the CLI or another role for contracts, evidence and acceptance.
+It does not start an agent, execute tests or grant approval. Keep `core` for the
+default workflow. [Guide and reproducible comparison (RU)](docs/autonomous.md).
+
+## Connect your coding agent
+
+The package includes client-specific setup guides and copy-ready configuration
+templates:
+
+| Client | Setup guide | Configuration template |
+| --- | --- | --- |
+| Codex desktop, CLI, and IDE | [Install for Codex](docs/install/codex.md) | [`templates/client-configs/codex.toml`](templates/client-configs/codex.toml) |
+| OpenCode stable | [Install for OpenCode](docs/install/opencode.md) | [`templates/client-configs/opencode.json`](templates/client-configs/opencode.json) |
+| ZCode (Z.ai) | [English](docs/install/zcode.md) · [Русский](docs/install/zcode.ru.md) | [`zcode.json`](templates/client-configs/zcode.json) |
+| DeepSeek Harness (official DSH) | [English](docs/install/deepseek-harness.md) · [Русский](docs/install/deepseek-harness.ru.md) | [`deepseek-harness.cordis.yml`](templates/client-configs/deepseek-harness.cordis.yml) |
+| OpenCode V2 preview | [OpenCode V2 notes](docs/install/opencode.md#opencode-v2-preview) | [`templates/client-configs/opencode-v2.json`](templates/client-configs/opencode-v2.json) |
+
+For ZCode or DeepSeek Harness, choose the matching setup command:
+
+```bash
+npx project-context init --client zcode --with-skills
+npx project-context init --client deepseek-harness --with-skills --with-hooks
+```
+
+ZCode skills go to `.zcode/skills`; DSH uses `.agents/skills`. DSH loads its overlay with `dsh web --patch "$PWD/.dsh/project-context.cordis.yml"`. ZCode ignores project hooks, so its `--with-hooks` request is rejected before writes; reviewed user-level hooks are documented in its guide. Existing client files are preserved and reported in `skipped`; merge templates manually when needed. Plain `init` keeps its previous behavior. Explicit `--client codex` additionally copies the existing Codex MCP template.
+
+A complete Russian-language OpenCode guide is also available:
+[Использование в OpenCode](docs/install/opencode.ru.md). The Russian
+[workflow and artifact guide](docs/workflow.ru.md) explains what is created at
+each task stage and what an agent receives before implementation.
+
+These configurations start the same local stdio MCP server from the consumer
+repository. They contain no credentials or workstation-specific absolute paths.
+Codex uses `.codex/config.toml`; OpenCode uses `opencode.json` at the repository
+root. The two OpenCode schemas are intentionally separate because stable and V2
+currently use different MCP nesting and enablement fields.
+
+The server supports scoped tool profiles:
+
+| Profile | Intended use |
+| --- | --- |
+| `core` | Tree docs, task contracts, context packs, reuse scans, verification, refactor review, and finalization |
+| `autonomous` | Seven tools for discovery, linked drafts, checkpoints and advisory review. Use CLI or a separate profile for approvals. |
+| `planning` | `core` plus research history, research-to-backlog handoff, and backlog lifecycle |
+| `developer` | `core` plus assigned-work acceptance and implementation reports |
+| `analyst` | `core` plus research, requirements, source traceability, analyst packs, and Confluence publishing |
+| `admin` | `core` plus research, backlog lifecycle, promotion, retention, and decision management |
+| `full` | The complete compatibility surface |
+
+Four Portal read tools are hidden outside `full` until the repository has a complete Portal project binding. `get_portal_sync_status` remains available in profiles that include `core`.
+
+`core` is the default. The legacy `PPM_CONTEXT_TOOL_PROFILE` variable remains
+supported for compatibility.
+
+Research preserves idea discussions, findings, status changes and conclusions separately
+from implementation tasks, then creates linked backlog drafts. See the
+[research workflow](docs/research.ru.md) and the portable
+[Codex skill](templates/skills/context-research/SKILL.md).
+
+Local search and context packs also support an **experimental**, opt-in `fts5` engine with a
+partial-identifier reserve. The existing `current` engine remains the default.
+FTS5 requires a runtime compiled with SQLite FTS5 (verified with Node.js 22.23.2);
+Node.js 22.13.0 supports the default mode and falls back with a pack warning.
+Use `project-context pack "quick_valid" --search-engine fts5 --max-tokens 4000`
+or pass `searchEngine: "fts5"` to `build_context_pack`. See the
+[SQLite search modes](docs/sqlite-index.md#optional-fts5-search-mode) and
+[evaluation](docs/search-evaluation.md).
 
 ## Tree docs: the main approach
 
@@ -45,62 +145,23 @@ Maps and document links are authored as ordinary Markdown. See the
 [Tree docs guide](docs/tree-docs.md) for commands and supported Markdown,
 and [this repository's map](docs/context-map.md) for an example.
 
-## Long-running agents (optional)
+## Symbol navigation and responsive MCP
 
-Set `PROJECT_CONTEXT_TOOL_PROFILE=autonomous` on the MCP server and reconnect to use
-`orient`, `explore`, `trace`, `remember`, `checkpoint`, `verify` and `review`.
-Navigate from symbols to file-level requirements, propose source-linked drafts,
-resume runs after a restart and check for scope drift or stale verification.
-This profile needs the CLI or another role for contracts, evidence and acceptance.
-It does not start an agent, execute tests or grant approval. Keep `core` for the
-default workflow. [Guide and reproducible comparison (RU)](docs/autonomous.md).
+Use `explain`, `affected` and `path` for static TS/JS relationships
+with repository files and line numbers. See [coverage and limits](docs/symbol-graph.md).
+`init` creates `.project-context/ROUTER.md` and maintains only its marked block in
+`AGENTS.md`; existing client, skills and hooks options remain supported.
 
-## Website and documentation
+MCP tools use a serial worker. Calls longer than five seconds return `RUNNING`:
+poll `get_operation_result` (or `orient` in `autonomous`) with the returned ID rather than repeating the call,
+especially for mutations. Doctor defaults to a compact summary with a full-result
+resource URI. CLI `doctor --full` and `lint --full` expose complete diagnostics.
+See [operation lifecycle and migration](docs/mcp-operations.md).
 
-- [English website](https://ukolov-dev.github.io/mcp-project-context-router/en/) · [English documentation](https://ukolov-dev.github.io/mcp-project-context-router/en/docs/quickstart.html)
-- [Сайт на русском](https://ukolov-dev.github.io/mcp-project-context-router/ru/) · [Документация на русском](https://ukolov-dev.github.io/mcp-project-context-router/ru/docs/quickstart.html)
+## Optional setup
 
-Both languages cover installation, project stacks, agent workflow, tools and records,
-and upgrading/troubleshooting. The language switch keeps the current topic.
-Source pages are in `site/content/en` and `site/content/ru`; edit both translations
-when behavior changes. GitHub Actions builds and deploys `site/dist` to GitHub
-Pages after changes land on `main`. The website is excluded from the npm package.
-
-To preview locally after `npm ci`:
-
-```bash
-npm run site:build
-npm run site:check
-npm run site:preview
-```
-
-Open `http://127.0.0.1:4179/`. Rebuild and refresh after editing Markdown or assets.
-
-## Why use it?
-
-- Give agents a short map and reveal relevant detail as the task requires it.
-- Keep linked project knowledge versioned beside the code that it describes.
-- Retrieve focused context packs with inspectable source paths and reasons.
-- Validate and confirm a Task Contract before implementation begins.
-- Search existing capabilities before adding duplicate code.
-- Track backlog state, dependencies, decisions, and verification evidence.
-- Expose the same workflow through a human-friendly CLI and MCP tools.
-- Keep generated drafts and indexes out of version control and package artifacts.
-
-## Quick start
-
-Working on the router itself? Start with the [repository context map](docs/context-map.md).
-
-Install directly from GitHub in the repository that should own the project
-context:
-
-```bash
-npm install --save-dev --save-exact https://github.com/ukolov-dev/mcp-project-context-router/releases/download/v0.14.0/mcp-project-context-router-0.14.0.tgz
-npx project-context init --name "Example Project" --module app:src
-npx project-context index
-npx project-context doctor --json
-npx project-context hooks install
-```
+<details>
+<summary>Skills, source maps and the Git pre-commit hook</summary>
 
 `init` is non-destructive: it does not overwrite an existing configuration.
 To install the bundled agent skills as well, add `--with-skills`:
@@ -131,14 +192,19 @@ Create a short source map using the
 replace its placeholders with links to your project documents, and link the
 map from `AGENTS.md`. This is the entry point for your project tree docs.
 
-`hooks install` creates a managed `.githooks/pre-commit`, configures the local
+`npx project-context hooks install` creates a managed `.githooks/pre-commit`, configures the local
 clone's `core.hooksPath`, and records that wiring in `project.yaml`. The hook runs
 `doctor --commit` before every commit and blocks the commit when mappings are
 invalid or context records reference missing, non-file, or out-of-repository
 paths. Existing custom pre-commit hooks are never overwritten; merge the doctor
 command manually when one is already present.
 
+</details>
+
 ## Optional Codex lifecycle hooks
+
+<details>
+<summary>Install and review Codex lifecycle hooks</summary>
 
 ```bash
 npx project-context init --with-hooks --with-skills
@@ -154,81 +220,7 @@ Hooks validate reported evidence; they do not run tests, independently accept wo
 
 Hook state is disposable under ignored `.project-context/indexes/hook-state/`; inactive session files expire after seven days. For a storage/configuration error, repair the reported path and retry. Existing installed hook copies/configuration are never silently upgraded; compare them with the bundled template after package updates.
 
-A typical agent workflow then looks like this:
-
-```bash
-npx project-context validate-task "Add CSV export" --mode feature
-npx project-context pack "Add CSV export" --workflow standard --explain
-npx project-context reuse-scan "CSV export"
-npx project-context verify-task "CSV export"
-```
-
-Run `npx project-context --help` for the complete CLI surface.
-
-## Connect your coding agent
-
-The package includes client-specific setup guides and copy-ready configuration
-templates:
-
-| Client | Setup guide | Configuration template |
-| --- | --- | --- |
-| Codex desktop, CLI, and IDE | [Install for Codex](docs/install/codex.md) | [`templates/client-configs/codex.toml`](templates/client-configs/codex.toml) |
-| OpenCode stable | [Install for OpenCode](docs/install/opencode.md) | [`templates/client-configs/opencode.json`](templates/client-configs/opencode.json) |
-| ZCode (Z.ai) | [English](docs/install/zcode.md) · [Русский](docs/install/zcode.ru.md) | [`zcode.json`](templates/client-configs/zcode.json) |
-| DeepSeek Harness (official DSH) | [English](docs/install/deepseek-harness.md) · [Русский](docs/install/deepseek-harness.ru.md) | [`deepseek-harness.cordis.yml`](templates/client-configs/deepseek-harness.cordis.yml) |
-| OpenCode V2 preview | [OpenCode V2 notes](docs/install/opencode.md#opencode-v2-preview) | [`templates/client-configs/opencode-v2.json`](templates/client-configs/opencode-v2.json) |
-
-Release [0.14.0](https://github.com/ukolov-dev/mcp-project-context-router/releases/tag/v0.14.0) includes ZCode and official DeepSeek Harness support. Install the release package above and initialize explicitly:
-
-```bash
-npx project-context init --client zcode --with-skills
-npx project-context init --client deepseek-harness --with-skills --with-hooks
-```
-
-Choose the command for your client. ZCode skills go to `.zcode/skills`; DSH uses `.agents/skills`. DSH loads its overlay with `dsh web --patch "$PWD/.dsh/project-context.cordis.yml"`. ZCode ignores project hooks, so its `--with-hooks` request is rejected before writes; reviewed user-level hooks are documented in its guide. Existing client files are preserved and reported in `skipped`; merge templates manually when needed. Plain `init` keeps its previous behavior. Explicit `--client codex` additionally copies the existing Codex MCP template.
-
-A complete Russian-language OpenCode guide is also available:
-[Использование в OpenCode](docs/install/opencode.ru.md). The Russian
-[workflow and artifact guide](docs/workflow.ru.md) explains what is created at
-each task stage and what an agent receives before implementation.
-
-These configurations start the same local stdio MCP server from the consumer
-repository. They contain no credentials or workstation-specific absolute paths.
-Codex uses `.codex/config.toml`; OpenCode uses `opencode.json` at the repository
-root. The two OpenCode schemas are intentionally separate because stable and V2
-currently use different MCP nesting and enablement fields.
-
-The server supports scoped tool profiles:
-
-| Profile | Intended use |
-| --- | --- |
-| `core` | Tree docs, task contracts, context packs, reuse scans, verification, refactor review, and finalization |
-| `planning` | `core` plus research history, research-to-backlog handoff, and backlog lifecycle |
-| `developer` | `core` plus assigned-work acceptance and implementation reports |
-| `analyst` | `core` plus research, requirements, source traceability, analyst packs, and Confluence publishing |
-| `admin` | `core` plus research, backlog lifecycle, promotion, retention, and decision management |
-| `full` | The complete compatibility surface |
-
-Four Portal read tools are hidden outside `full` until the repository has a complete Portal project binding. `get_portal_sync_status` remains available.
-
-`core` is the default. The legacy `PPM_CONTEXT_TOOL_PROFILE` variable remains
-supported for compatibility.
-
-Research preserves idea discussions, findings, status changes and conclusions separately
-from implementation tasks, then creates linked backlog drafts. See the
-[research workflow](docs/research.ru.md) and the portable
-[Codex skill](templates/skills/context-research/SKILL.md).
-
-Local search and context packs also support an **experimental**, opt-in `fts5` engine with a
-partial-identifier reserve. The existing `current` engine remains the default.
-FTS5 requires a runtime compiled with SQLite FTS5 (verified with Node.js 22.23.2);
-Node.js 22.13.0 supports the default mode and falls back with a pack warning.
-Use `project-context pack "quick_valid" --search-engine fts5 --max-tokens 4000`
-or pass `searchEngine: "fts5"` to `build_context_pack`. See the
-[SQLite search modes](docs/sqlite-index.md#optional-fts5-search-mode) and
-[evaluation](docs/search-evaluation.md).
-
-Release 0.10.1 also routes exact task/backlog keys before module fallback and improves task ranking. See the [release notes](docs/release-0.10.1.md).
+</details>
 
 ## Configure your project stack
 
@@ -276,6 +268,9 @@ path you need. Choose `routing.default_modules` for your project's default area.
 
 ### C# / .NET
 
+<details>
+<summary>Show configuration and discovery limits</summary>
+
 The default globs already include `.cs`. This example assumes solution projects
 under `src/` and a solution at the repository root:
 
@@ -314,7 +309,12 @@ conditional compilation, custom routing conventions, every C# declaration form,
 or Minimal API endpoints. Raw/interpolated route strings and complex attribute
 combinations are outside this basic coverage.
 
+</details>
+
 ### Java / Spring
+
+<details>
+<summary>Show configuration and discovery limits</summary>
 
 Maven and Gradle use the same source module configuration. The examples below
 assume the application/build files are under `backend/` and the selected wrapper
@@ -364,7 +364,12 @@ Spring MVC `RequestMapping` and `Get/Post/Put/Patch/DeleteMapping` annotations
 with literal routes. It does not provide Java method discovery, compiler-level
 analysis, or complete Spring routing resolution.
 
+</details>
+
 ### Frontend / TypeScript / JavaScript
+
+<details>
+<summary>Show configuration and discovery limits</summary>
 
 This example assumes a frontend package under `frontend/` with `build` and
 `test` scripts. It includes `src/` and root-level Next.js `app/` or `pages/`
@@ -398,7 +403,12 @@ it classifies common `use*` functions as hooks and capitalized functions as
 components. It does not resolve imports, infer framework routes, or fully parse
 JSX, Vue/Svelte components or TypeScript semantics.
 
+</details>
+
 ### Node.js backend / TypeScript / JavaScript
+
+<details>
+<summary>Show configuration and discovery limits</summary>
 
 This example assumes a Node.js service in `backend/` with sources in `src/` and
 existing `build` and `test` npm scripts:
@@ -430,7 +440,12 @@ JavaScript without a build script, omit `backend_build`. If the service is at th
 repository root, use `path: .`, `src/**/*.{ts,js,mjs,cjs,mts,cts}` globs and
 commands without `--prefix`. Use the project's actual scripts and package manager.
 
+</details>
+
 ### Python
+
+<details>
+<summary>Show configuration and discovery limits</summary>
 
 This example assumes sources in `src/`, tests in `tests/`, and pytest already
 installed in the active Python environment:
@@ -470,7 +485,12 @@ Explicit aliases declared with `type Name = ...` or `Name: TypeAlias = ...` are
 indexed as types. Leading underscores are treated as private by convention;
 `__all__`, decorator effects and inferred assignment aliases are not resolved.
 
+</details>
+
 ### Go
+
+<details>
+<summary>Show configuration and discovery limits</summary>
 
 This example assumes `go.mod` at the repository root:
 
@@ -506,7 +526,12 @@ including `type (...)` groups. Names beginning with an uppercase letter are
 marked exported. Interface member signatures and compiler/build-tag semantics
 are outside this basic declaration coverage.
 
+</details>
+
 ### Rust
+
+<details>
+<summary>Show configuration and discovery limits</summary>
 
 This example assumes a Cargo package with `Cargo.toml` at the repository root:
 
@@ -552,6 +577,8 @@ imports, inheritance, generated symbols, macro expansion, conditional compilatio
 framework endpoints or the entire language grammar. A missing `reuse-scan` result
 does not prove that an implementation is absent; inspect the code and use reviewed
 context records or `pack --file` hints when needed.
+
+</details>
 
 For a monorepo, combine the relevant module/command blocks under one
 `modules` and one `commands` mapping. Use distinct module names and actual service
@@ -640,6 +667,27 @@ verification gates, and retry behavior.
 
 See [SECURITY.md](SECURITY.md) for vulnerability reporting.
 
+## Website and documentation
+
+- [English website](https://ukolov-dev.github.io/mcp-project-context-router/en/) · [English documentation](https://ukolov-dev.github.io/mcp-project-context-router/en/docs/quickstart.html)
+- [Сайт на русском](https://ukolov-dev.github.io/mcp-project-context-router/ru/) · [Документация на русском](https://ukolov-dev.github.io/mcp-project-context-router/ru/docs/quickstart.html)
+
+Working on Router? Start with the [repository context map](docs/context-map.md).
+Edit both translations in `site/content/en` and `site/content/ru`. The homepage
+is rendered by `site/build.mjs`. Release dates and order come from `CHANGELOG.md`; add both summaries to `site/content/releases.json` for each new version. After `npm ci`, preview the site locally:
+
+```bash
+npm run site:build
+npm run site:check
+npm run site:preview
+```
+
+Open `http://127.0.0.1:4179/`. Rebuild and refresh after editing Markdown or assets.
+
+### Upgrading to 0.7
+
+See the [0.7 migration guide](docs/upgrade-0.7.md) for configured routing, lifecycle-aware retrieval, actionable diagnostics, required verification and scoped review. Existing records are preserved. The [sanitized audit plan](docs/reliability-audit.md) maps findings to regression coverage.
+
 ## Develop locally
 
 ```bash
@@ -675,20 +723,3 @@ handoff checks are `npm run build`, `npm test`, `npm run package:check`, and
 No open-source license has been granted yet. The package is marked `UNLICENSED`;
 public availability of the source does not grant permission to copy, modify, or
 redistribute it.
-
-### Upgrading to 0.7
-
-See the [0.7 migration guide](docs/upgrade-0.7.md) for configured routing, lifecycle-aware retrieval, actionable diagnostics, required verification and scoped review. Existing records are preserved. The [sanitized audit plan](docs/reliability-audit.md) maps findings to regression coverage.
-
-## Symbol navigation and responsive MCP
-
-Version 0.12 adds `explain`, `affected` and `path` for static TS/JS relationships
-with repository files and line numbers. See [coverage and limits](docs/symbol-graph.md).
-`init` creates `.project-context/ROUTER.md` and maintains only its marked block in
-`AGENTS.md`; existing client, skills and hooks options remain supported.
-
-MCP tools use a serial worker. Calls longer than five seconds return `RUNNING`:
-poll `get_operation_result` with the returned ID rather than repeating the call,
-especially for mutations. Doctor defaults to a compact summary with a full-result
-resource URI. CLI `doctor --full` and `lint --full` expose complete diagnostics.
-See [operation lifecycle and migration](docs/mcp-operations.md).
