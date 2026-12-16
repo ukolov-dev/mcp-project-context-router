@@ -1,8 +1,10 @@
 # Project Context Router
 
 [![CI](https://github.com/ukolov-dev/mcp-project-context-router/actions/workflows/ci.yml/badge.svg)](https://github.com/ukolov-dev/mcp-project-context-router/actions/workflows/ci.yml)
-[![Node.js 22.13+](https://img.shields.io/badge/Node.js-22.13%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
-[![MCP](https://img.shields.io/badge/Model_Context_Protocol-server-5A67D8)](https://modelcontextprotocol.io/)
+[![Node.js 22.13+](https://img.shields.io/badge/Node.js-22.13%2B-08736F?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![MCP](https://img.shields.io/badge/Model_Context_Protocol-server-244895)](https://modelcontextprotocol.io/)
+
+<img align="right" width="34%" src="docs/router-map.svg" alt="Routes from project files and tests through Router to the agent">
 
 **Project memory for coding agents.** Find the decision behind a line of code,
 resume a task in another session, and see which checks still apply after an edit.
@@ -12,6 +14,8 @@ resume a task in another session, and see which checks still apply after an edit
 Project Context Router is a local CLI and [MCP server](https://modelcontextprotocol.io/).
 Project knowledge lives in Markdown and YAML alongside the code. SQLite is a
 rebuildable search index. Your agent runs the tests; Router records the results.
+
+<br clear="both">
 
 ## Quick start
 

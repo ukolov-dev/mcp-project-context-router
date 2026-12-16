@@ -21,6 +21,8 @@ for (const file of files) {
       assert(html.includes('ZCode') && html.includes('DeepSeek Harness'), `Missing supported clients: ${file}`);
       assert.equal((html.match(/class="doc-row"/g) ?? []).length, 6, `Missing documentation entry points: ${file}`);
       assert(html.includes('href="#workflow"') && html.includes('id="workflow"'), `Missing workflow navigation: ${file}`);
+      assert(/<img class="route-map" src="..\/assets\/router-map\.svg" [^>]*alt="[^"]+"/.test(html), `Missing localized route map: ${file}`);
+      assert(html.includes('href="#demo"') && html.includes('id="demo"'), `Missing example navigation: ${file}`);
       assert(html.includes('src/auth/session.ts') && html.includes('<dl>'), `Missing readable context example: ${file}`);
       for (const [stage, tool] of ['trace', 'checkpoint', 'verify'].entries()) {
         assert(html.includes(`for="stage-${stage}"`) && html.includes(`id="stage-${stage}"`), `Unlabelled stage ${stage}: ${file}`);

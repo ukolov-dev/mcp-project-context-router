@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="480" viewBox="0 0 660 480" role="img" aria-labelledby="title desc">
+  <title id="title">Project Context Router</title>
+  <desc id="desc">Routes from docs, code and tests meet at Router and continue to the agent, MCP and CLI.</desc>
+  <defs>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M24 0H0V24" fill="none" stroke="#c9c4b7" stroke-width=".8"/>
+      <circle r="1.6" fill="#aba799"/>
+    </pattern>
+    <g id="stop"><circle r="9" fill="#fffaf0" stroke="#15243b" stroke-width="4"/></g>
+    <g id="terminal"><circle r="15" fill="#15243b"/><circle r="9" fill="#fffaf0"/></g>
+    <g id="cross" fill="none" stroke="#15243b" stroke-width="1.7"><path d="M-8 0H8M0-8V8"/></g>
+  </defs>
+  <rect width="660" height="480" rx="16" fill="#f8f5ec"/>
+  <rect x="12" y="12" width="636" height="456" fill="url(#grid)"/>
+  <use href="#cross" x="24" y="24"/><use href="#cross" x="636" y="24"/>
+  <use href="#cross" x="24" y="456"/><use href="#cross" x="636" y="456"/>
+  <g fill="none" stroke-linecap="round" stroke-width="16">
+    <path d="M72 384H148Q168 384 182 370L428 124Q448 104 448 80V64" stroke="#087f7b"/>
+    <path d="M72 96H148Q168 96 182 110L428 356Q448 376 470 376H588" stroke="#244895"/>
+    <path d="M72 240H588" stroke="#e94b25"/>
+    <path d="M204 240Q228 240 228 216V96Q228 72 252 72H304" stroke="#e94b25"/>
+    <path d="M408 240Q432 240 432 216V200Q432 184 446 170L496 120Q512 104 532 104H588" stroke="#e94b25"/>
+    <path d="M312 240V372Q312 396 288 420L274 434" stroke="#087f7b"/>
+  </g>
+  <g>
+    <use href="#terminal" x="72" y="96"/><use href="#terminal" x="72" y="240"/><use href="#terminal" x="72" y="384"/>
+    <use href="#terminal" x="588" y="104"/><use href="#terminal" x="588" y="240"/><use href="#terminal" x="588" y="376"/>
+    <use href="#stop" x="228" y="156"/><use href="#stop" x="192" y="240"/><use href="#stop" x="228" y="324"/>
+    <use href="#stop" x="396" y="156"/><use href="#stop" x="396" y="324"/><use href="#stop" x="504" y="240"/>
+    <use href="#stop" x="312" y="360"/><use href="#stop" x="304" y="72"/><use href="#stop" x="448" y="64"/><use href="#stop" x="274" y="434"/>
+  </g>
+  <circle cx="312" cy="240" r="61" fill="#f8f5ec"/>
+  <circle cx="312" cy="240" r="54" fill="#15243b"/>
+  <g fill="#15243b" font-family="Helvetica,Arial,sans-serif" font-weight="700" font-size="23">
+    <text x="56" y="68">docs/</text><text x="56" y="211">src/</text><text x="56" y="356">tests/</text>
+    <text x="604" y="74" text-anchor="end">MCP</text><text x="604" y="210" text-anchor="end">CLI</text><text x="604" y="346" text-anchor="end">agent</text>
+    <text x="312" y="248" text-anchor="middle" fill="#fffaf0" font-size="25" letter-spacing="-1">Router</text>
+  </g>
+  <g fill="#34445a" font-family="Menlo,Consolas,monospace" font-size="17" font-weight="600">
+    <text x="242" y="49">index</text><text x="427" y="42">verify</text><text x="299" y="447">checkpoint</text>
+  </g>
+  <path d="M540 436h18m6 0h18m6 0h18" stroke="#15243b" stroke-width="4"/>
+</svg>
