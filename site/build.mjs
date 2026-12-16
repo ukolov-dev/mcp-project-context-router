@@ -16,7 +16,7 @@ const packageUrl = `${repo}/releases/download/v${version}/mcp-project-context-ro
 const pages = ['quickstart', 'configuration', 'context-pack', 'workflow', 'reference', 'upgrading'];
 const text = {
   en: { docs: 'Documentation', topics: ['Quick start', 'Project configuration', 'Context packs', 'Agent workflow', 'Tools and records', 'Upgrading and troubleshooting'],
-    title: 'Project memory<br>for coding agents.', intro: 'Give your agent the decisions behind the code, the last checkpoint and the tests that still need to run. A local CLI and MCP server, backed by files in your repository.', start: 'Get started', seeWorkflow: 'Choose a profile', releaseNotes: 'Release notes', latest: 'Latest release', download: 'Download .tgz', history: 'All versions', upgrade: 'How to upgrade',
+    title: 'Project memory<br><span>for coding agents.</span>', map: 'Code, decisions and tests connect through Router to the CLI and MCP server.', demo: 'See an example', intro: 'Give your agent the decisions behind the code, the last checkpoint and the tests that still need to run. A local CLI and MCP server, backed by files in your repository.', start: 'Get started', seeWorkflow: 'Choose a profile', releaseNotes: 'Release notes', latest: 'Latest release', download: 'Download .tgz', history: 'All versions', upgrade: 'How to upgrade',
     illustration: 'Example · autonomous', problem: 'Why am I signed out after 15 minutes?', phase: 'Inspect a stage of the example',
     panels: [
       ['Sources', 'trace({ symbol: "isExpired" })', [['Linked decision', 'Sign out after 30 minutes of inactivity.'], ['Source file', 'src/auth/session.ts'], ['What the agent finds', 'The code uses 15 minutes.']]],
@@ -30,7 +30,7 @@ const text = {
     explore: 'Find your next step.', topicDescriptions: ['Install and connect an MCP client.','Choose modules, stacks and verification commands.','Follow the diagram, try a request and read the result.','Tasks, context packs, skills and hooks.','Understand tools and durable project memory.','Update safely and check your configuration.'],
     copy: 'Copy', copied: 'Copied', failed: 'Select and copy the code manually', skip: 'Skip to content', toc: 'On this page', next: 'Next', source: 'Edit this page', overview: 'Project overview' },
   ru: { docs: 'Документация', topics: ['Быстрый старт', 'Настройка проекта', 'Пакет контекста', 'Работа с агентом', 'Инструменты и записи', 'Обновление и диагностика'],
-    title: 'Память проекта<br>для ИИ-агентов.', intro: 'Агент видит, почему код устроен именно так, где остановилась работа и какие тесты пора повторить. Локальные CLI и MCP-сервер читают файлы вашего репозитория.', start: 'Быстрый старт', seeWorkflow: 'Выбрать профиль', releaseNotes: 'Что нового', latest: 'Последний релиз', download: 'Скачать .tgz', history: 'Все версии', upgrade: 'Как обновиться',
+    title: 'Память проекта<br><span>для ИИ-агентов.</span>', map: 'Router связывает код, решения команды и тесты с CLI и MCP-сервером.', demo: 'Пример работы', intro: 'Агент видит, почему код устроен именно так, где остановилась работа и какие тесты пора повторить. Локальные CLI и MCP-сервер читают файлы вашего репозитория.', start: 'Быстрый старт', seeWorkflow: 'Выбрать профиль', releaseNotes: 'Что нового', latest: 'Последний релиз', download: 'Скачать .tgz', history: 'Все версии', upgrade: 'Как обновиться',
     illustration: 'Пример · autonomous', problem: 'Почему через 15 минут нужно снова входить?', phase: 'Выберите этап примера',
     panels: [
       ['Источники', 'trace({ symbol: "isExpired" })', [['Решение команды', 'Завершать сеанс после 30 минут бездействия.'], ['Связанный файл', 'src/auth/session.ts'], ['Что нашёл агент', 'В коде задан порог в 15 минут.']]],
@@ -61,8 +61,8 @@ function home(lang) {
   const t=text[lang], file=`${lang}/index.html`;
   const clients = Object.entries({ Codex: 'codex', OpenCode: 'opencode', ZCode: 'zcode', 'DeepSeek Harness': 'deepseek-harness' })
     .map(([name, slug]) => `<a href="${repo}/blob/main/docs/install/${slug}${lang === 'ru' && slug !== 'codex' ? '.ru' : ''}.md">${name}</a>`).join(' · ');
-  const example = `<section class="preview" aria-labelledby="problem">
-    <p class="preview-caption">${t.illustration}</p><h2 id="problem">${t.problem}</h2>
+  const example = `<section class="preview" id="demo" aria-labelledby="problem">
+    <div><p class="preview-caption">${t.illustration}</p><h2 id="problem">${t.problem}</h2><a class="profile-link" href="#workflow">${t.seeWorkflow}${arrow}</a></div>
     <fieldset><legend class="sr-only">${t.phase}</legend>
       ${t.panels.map(([label, call, rows], i) => `
         <input class="sr-only" type="radio" name="stage" id="stage-${i}" ${i === 0 ? 'checked' : ''} aria-controls="panel-${i}">
@@ -80,8 +80,11 @@ function home(lang) {
   // Display wraps the command visually; copy remains a valid single shell line.
   const commands=`npm install --save-dev --save-exact ${packageUrl}\nnpx project-context init --name "Example Project" --module app:src\nnpx project-context index\nnpx project-context doctor --json`;
   const body=`<main id="content" tabindex="-1" class="home">
-    <section class="hero"><div><a class="release-link" href="releases.html">v${escape(version)} · ${t.releaseNotes}${arrow}</a><h1>${t.title}</h1><p class="hero-intro">${t.intro}</p><div class="actions"><a class="button" href="#install">${t.start}${arrow}</a><a class="text-action" href="#workflow">${t.seeWorkflow}${arrow}</a></div><p class="clients">${clients}</p></div>${example}</section>
+    <section class="hero"><div><a class="release-link" href="releases.html">v${escape(version)} · ${t.releaseNotes}${arrow}</a><h1>${t.title}</h1><p class="hero-intro">${t.intro}</p><div class="actions"><a class="button" href="#install">${t.start}${arrow}</a><a class="text-action" href="#demo">${t.demo}${arrow}</a></div><p class="clients">${clients}</p></div>
+      <img class="route-map" src="../assets/router-map.svg" width="660" height="480" alt="${t.map}">
+    </section>
     <div class="stacks"><p>${t.local}</p><p aria-label="${t.languages}">TypeScript / JavaScript · Java · C# · Python · Go · Rust · Markdown</p></div>
+    ${example}
     <section class="workflow" id="workflow"><h2>${t.workflow}</h2><div class="profiles">${profiles}</div></section>
     <section class="getting-started" id="install"><div><h2>${t.install}</h2><p>${t.installIntro}</p><a class="guide-link" href="docs/quickstart.html">${t.guide}${arrow}</a></div>${code(commands,lang,'bash')}</section>
     <section class="explore"><h2>${t.explore}</h2><nav aria-label="${t.docs}">${pages.map((page,i)=>`<a class="doc-row" href="docs/${page}.html"><span class="number" aria-hidden="true">0${i+1}</span><span class="doc-title">${t.topics[i]}${arrow}</span><span class="doc-description">${t.topicDescriptions[i]}</span></a>`).join('')}</nav></section>
@@ -138,6 +141,7 @@ function document(lang,id,index) {
   return shell(lang,file,t.topics[index],`<main id="content" tabindex="-1" class="docs-layout">${sidebar}<article class="article">${article}<div class="article-bottom"><a href="${repo}/blob/main/site/content/${lang}/${id}.md">${t.source}</a>${next}</div></article>${toc}</main>`,`${t.topics[index]} — Project Context Router`);
 }
 rmSync(output,{recursive:true,force:true});mkdirSync(output,{recursive:true});cpSync(join(source,'assets'),join(output,'assets'),{recursive:true});
+cpSync(join(source, '../docs/router-map.svg'), join(output, 'assets/router-map.svg'));
 for(const lang of ['en','ru']) {
   mkdirSync(join(output,lang,'docs'),{recursive:true});writeFileSync(join(output,lang,'index.html'),home(lang));
   writeFileSync(join(output,lang,'releases.html'),releaseArchive(lang));
