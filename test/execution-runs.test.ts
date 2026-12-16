@@ -290,6 +290,13 @@ describe('analyst-ready tasks', () => {
     expect(assessIntake({ ...input, sources: [{ target: requirement, origin: 'gitlab:1' }] }).contract).toBeNull();
     expect(() => assessIntake({ ...input, scope: ['X\n## Acceptance Criteria'] })).toThrow();
   });
+  it('keeps placeholders out of goals, scope, criteria and verification plans', () => {
+    prepare();
+    for (const fields of [{ scope: ['TBD'] }, { scope: ['Idle expiry', 'Уточнить...'] }, { goal: 'To be confirmed' },
+      { criteria: [{ id: 'A', text: '—' }] }, { criteria: [{ id: 'B', text: 'Idle timeout', checks: ['TODO'] }] }]) {
+      expect(assessIntake({ ...input, ...fields })).toMatchObject({ status: 'NEEDS_CLARIFICATION', contract: null });
+    }
+  });
   it('pins only accessible local inputs and rejects stale confirmation', () => {
     const contract = prepare();
     const assessFile = (path: string) => assessIntake({ ...input, sources: [{ target: `file:${path}` }] });

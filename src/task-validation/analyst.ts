@@ -31,18 +31,20 @@ export function inspectSources(sources: Array<z.infer<typeof source> & { digest?
   });
 }
 
+const placeholder = /^(?:none|нет|to be confirmed|to be determined|tbd|todo|tba|n\/a|уточнить|не определено|[-—?…])\.*$/i;
+
 function questionsFor(data: z.infer<typeof intakeSchema>) {
   const questions = [...data.questions];
-  if (!data.goal || /^(?:tbd|todo|n\/a)$/i.test(data.goal)) questions.push('What outcome does the analyst require?');
-  if (!data.scope.length) questions.push('Which behavior is in scope?');
+  if (!data.goal || placeholder.test(data.goal)) questions.push('What outcome does the analyst require?');
+  if (!data.scope.length || data.scope.some(item => placeholder.test(item))) questions.push('Which behavior is in scope?');
   if (!data.criteria.length) questions.push('What observable outcomes must pass acceptance?');
   if (!data.sources.length) questions.push('Which local file or active record is authoritative?');
   if (new Set(data.sources.map(s => s.target)).size !== data.sources.length) questions.push('Resolve duplicate source references.');
   if (new Set(data.criteria.map(c => c.id)).size !== data.criteria.length) questions.push('Assign distinct criterion IDs.');
   for (const s of data.sources) if (Boolean(s.origin) !== Boolean(s.revision)) questions.push(`Provide both origin and revision for ${s.target}.`);
   for (const c of data.criteria) {
-    if (/^(?:none|нет\.?|to be confirmed\.?|-|tbd|todo|n\/a)$/i.test(c.text)) questions.push(`Specify the expected result for ${c.id}.`);
-    if (c.checks.some(check => check.includes('`') || check === '-' || /to be confirmed|нет\.?|none/i.test(check))) questions.push(`Use plain check names for ${c.id}.`);
+    if (placeholder.test(c.text)) questions.push(`Specify the expected result for ${c.id}.`);
+    if (c.checks.some(check => check.includes('`') || placeholder.test(check) || /to be confirmed|нет\.?|none/i.test(check))) questions.push(`Use plain check names for ${c.id}.`);
   }
   return questions;
 }
