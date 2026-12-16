@@ -4,7 +4,7 @@ Project Context Router is a local stdio MCP server and CLI. Markdown is durable 
 
 ## Tree docs navigation
 
-Follow the project map, choose a document, inspect its outline, then read the needed section. These read-only tools are available in every profile; they do not require an index or module configuration.
+Follow the project map, choose a document, inspect its outline, then read the needed section. In `autonomous`, use `explore` with `mode` set to `tree`, `outline` or `read`. Other profiles expose the tools below; they do not require an index or module configuration.
 
 | MCP | CLI | Result |
 | --- | --- | --- |

@@ -61,6 +61,7 @@ Set `PROJECT_CONTEXT_TOOL_PROFILE` in the MCP server environment, preserving oth
 | `analyst` | Core plus research, requirements, source traceability, analyst packs and Confluence publishing |
 | `developer` | Core plus execution/review records and portal assignment/report tools |
 | `admin` | Core plus execution, research, backlog, promotion, retention and decision management |
+| `autonomous` | Seven tools for navigation, source-linked drafts, resumable checkpoints and advisory review. Use CLI for contract and acceptance. |
 | `full` | All registered tools |
 
 `core` is the default. Profiles are tool selections, not permission grants. Restart the MCP connection after changes. Research needs a profile such as `planning`; installing a skill does not change the profile.

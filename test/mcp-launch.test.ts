@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { hasFts5 } from './sqlite-fts.js';
-import { coreToolNames, executionToolNames, researchToolNames, toolsForProfile, type McpToolProfile } from '../src/mcp/tool-profiles.js';
+import { autonomousToolNames, coreToolNames, executionToolNames, researchToolNames, toolsForProfile, type McpToolProfile } from '../src/mcp/tool-profiles.js';
 import { loadProjectConfig } from '../src/storage/config.js';
 
 type McpConfig = {
@@ -99,7 +99,7 @@ describe('Codex project-context MCP launch config', () => {
     const tools = responseResult(responses, 2).tools as McpTool[];
     const toolNames = tools.map((tool) => tool.name);
 
-    expect(toolNames).toHaveLength(58 + executionToolNames.length + researchToolNames.length);
+    expect(toolNames).toHaveLength(58 + autonomousToolNames.length + executionToolNames.length + researchToolNames.length);
     expect(toolNames).toEqual(expect.arrayContaining([...executionToolNames]));
     expect(toolNames).toContain('retrieve_project_context');
     expect(toolNames).toContain('search_project_context');

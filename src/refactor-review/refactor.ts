@@ -38,6 +38,11 @@ export function reviewDiffForRefactor(taskId?: string, options: { files?: string
   try { changed.push(...execFileSync('git', ['ls-files', '--others', '--exclude-standard', '-z'], { cwd: paths.root, encoding: 'utf8' }).split('\0').filter(Boolean)); } catch { /* Git unavailable: retain the explicit diagnostic scope. */ }
   changed = [...new Set(changed.map(normalize))].filter((path) => !excludedRoots.some((root) => path === root || path.startsWith(`${root}/`)));
   if (scopeFiles !== undefined) { const allowed = new Set(scopeFiles.map(normalize)); changed = changed.filter((file) => allowed.has(file)); }
+  return reviewChangedFiles(changed, scope, warnings);
+}
+
+/** Reuse already captured paths, without re-running git against a moving checkout. */
+export function reviewChangedFiles(changed: string[], scope: string, warnings: string[] = []) {
   const modules = new Set(changed.map(inferModule).filter((module) => module !== 'unknown'));
   const candidates: RefactorCandidate[] = [];
   if (changed.length >= 3 && modules.size === 1) {
@@ -60,5 +65,5 @@ export function reviewDiffForRefactor(taskId?: string, options: { files?: string
     candidates.push(candidate);
 
   }
-  return { candidates, scope, files: changed, warnings, heuristic: true };
+  return { candidates, scope, files: changed, warnings, heuristic: true as const };
 }

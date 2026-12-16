@@ -22,6 +22,7 @@
 | Проверки и evidence | [Правила тестирования](../playbooks/testing.md), [состояние проверок по ID запуска](execution.md), [workflow](workflow.ru.md#этап-6-план-проверки) | [Verification](../src/verification/verification.ts), [doctor](../src/doctor/doctor.ts), [тесты границ](../test/repository-boundary.test.ts) |
 | Research и backlog | [Research workflow](research.ru.md) | [Research](../src/research/research.ts), [backlog](../src/backlog/backlog.ts), [тесты](../test/research.test.ts) |
 | Portal и объединённый контекст | [README](../README.md), [границы доверия](workflow.ru.md#границы-доверия) | [Bridge](../src/portal/bridge.ts), [unified pack](../src/context-pack/unified.ts), [тесты](../test/unified-context-pack.test.ts) |
+| Автономный агент, граф знаний и продолжение работы | [Профиль autonomous и сравнение на Astra](autonomous.md) | [Навигация](../src/autonomous/navigation.ts), [граф](../src/autonomous/memory.ts), [контрольные точки](../src/autonomous/execution.ts), [тесты](../test/autonomous.test.ts) |
 | CLI, MCP и доступные операции | [README](../README.md#connect-your-coding-agent) | [CLI](../src/cli.ts), [MCP](../src/mcp/server.ts), [фоновые операции](mcp-operations.md), [профили инструментов](../src/mcp/tool-profiles.ts), [тесты](../test/tool-profiles.test.ts) |
 | Перенос процесса в другой проект | [Bootstrap](../templates/portable-workflow/BOOTSTRAP.md), [источники истины](../templates/portable-workflow/SOURCE_OF_TRUTH.md) | [Шаблоны](../templates/portable-workflow/), [тесты переносимости](../test/portability.test.ts) |
 

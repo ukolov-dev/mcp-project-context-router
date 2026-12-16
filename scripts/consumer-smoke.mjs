@@ -224,6 +224,20 @@ try {
 
   await client.close();
   client = undefined;
+  client = new Client({ name: 'autonomous-consumer', version: '1.0.0' });
+  await client.connect(new StdioClientTransport({ command: process.execPath,
+    args: [join(installed, 'bin/project-context-mcp')], cwd: consumer,
+    env: { ...env, PROJECT_CONTEXT_TOOL_PROFILE: 'autonomous' }, stderr: 'pipe' }));
+  assert.deepEqual((await client.listTools()).tools.map(tool => tool.name),
+    ['orient', 'explore', 'trace', 'remember', 'checkpoint', 'verify', 'review']);
+  const proposal = await client.callTool({ name: 'remember', arguments: { type: 'project', title: 'Example usage',
+    summary: 'Synthetic consumer note', links: [{ target: 'DIRECT', relation: 'references' }] } });
+  assert.equal(proposal.structuredContent.requiresHumanReview, true);
+  const links = await client.callTool({ name: 'trace', arguments: { id: 'DIRECT', includeDrafts: true } });
+  assert.equal(links.structuredContent.edges[0].freshness, 'current');
+  assert.equal(links.structuredContent.edges[0].draft, true);
+  await client.close(); client = undefined;
+  checked('Autonomous MCP exposes seven tools and traces an unapproved draft to its pinned source');
   const { loadYaml } = await import(pathToFileURL(join(installed, 'dist/storage/yaml.js')).href);
   const zcodeInit = json('init', '--client', 'zcode', '--with-skills');
   assert(zcodeInit.created.includes('.zcode/config.json'));
