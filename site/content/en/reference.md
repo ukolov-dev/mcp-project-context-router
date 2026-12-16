@@ -2,6 +2,22 @@
 
 Project Context Router is a local stdio MCP server and CLI. Markdown is durable memory; the SQLite index is disposable.
 
+## Autonomous
+
+Set `PROJECT_CONTEXT_TOOL_PROFILE=autonomous` for the MCP server and reconnect. Leave `core` selected for the standard task workflow. The seven tools below replace the default list, not your approval rules.
+
+| Tool | Use it to |
+| --- | --- |
+| `orient` | Inspect project rules and recent runs. Poll a pending operation with `operationId`. |
+| `explore` | Find records, code, tests and documents. Request `mode: "pack"` for a full context pack. |
+| `trace` | Follow links from records and files. Symbol results include file-level links, not proof of a function’s purpose. |
+| `remember` | Propose a source-linked draft for separate review. |
+| `checkpoint` | Resume a recorded run or save progress and next steps against its revision and code digest. |
+| `verify` | Inspect planned checks or evidence freshness. This does not run tests. |
+| `review` | See changes outside declared files and outstanding checks. This does not approve changes. |
+
+The [homepage example](../index.html#problem) uses illustrative data, not a live server. Create a run and record evidence via CLI or a supporting profile. See [execution and independent acceptance](https://github.com/ukolov-dev/mcp-project-context-router/blob/main/docs/execution.md).
+
 ## Tree docs navigation
 
 Follow the project map, choose a document, inspect its outline, then read the needed section. In `autonomous`, use `explore` with `mode` set to `tree`, `outline` or `read`. Other profiles expose the tools below; they do not require an index or module configuration.

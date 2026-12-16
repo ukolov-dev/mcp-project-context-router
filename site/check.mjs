@@ -22,7 +22,17 @@ for (const file of files) {
       assert.equal((html.match(/class="doc-row"/g) ?? []).length, 6, `Missing documentation entry points: ${file}`);
       assert(html.includes('href="#workflow"') && html.includes('id="workflow"'), `Missing workflow navigation: ${file}`);
       assert(html.includes('src/auth/session.ts') && html.includes('<dl>'), `Missing readable context example: ${file}`);
+      for (const [stage, tool] of ['trace', 'checkpoint', 'verify'].entries()) {
+        assert(html.includes(`for="stage-${stage}"`) && html.includes(`id="stage-${stage}"`), `Unlabelled stage ${stage}: ${file}`);
+        assert(html.includes(`aria-controls="panel-${stage}"`) && html.includes(`id="panel-${stage}"`) && html.includes(`${tool}(`), `Missing ${tool} example: ${file}`);
+      }
+      assert(html.includes('href="docs/reference.html#autonomous"'), `Missing autonomous profile guide: ${file}`);
       assert(html.includes('JavaScript'), `Missing JavaScript support: ${file}`);
+    }
+    if (file.endsWith(`${sep}reference.html`)) {
+      for (const name of ['orient', 'explore', 'trace', 'remember', 'checkpoint', 'verify', 'review']) {
+        assert(html.includes(`<td><code>${name}</code></td>`), `Missing autonomous tool ${name}: ${file}`);
+      }
     }
     if (file.endsWith(`${sep}context-pack.html`)) {
       assert(html.includes(`assets/context-pack-${lang}.svg`) && /<img[^>]+alt="[^"]+"/.test(html), `Missing accessible localized diagram: ${file}`);
