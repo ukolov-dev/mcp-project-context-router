@@ -96,7 +96,7 @@ function isVisible(path: string): boolean {
     && !/^\.project-context\/(?:indexes|drafts|trash)(?:\/|$)/.test(path);
 }
 
-function visiblePath(path: string, kind: 'file' | 'directory') {
+export function visiblePath(path: string, kind: 'file' | 'directory') {
   const reference = classifyFileReference(path);
   if (reference.kind !== kind) throw new Error(`Expected a repository ${kind}: ${path}`);
   const root = repoPaths().root;

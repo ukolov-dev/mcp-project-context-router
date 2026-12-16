@@ -1,3 +1,6 @@
+import { orient, orientInput, explore, exploreInput, trace, traceInput } from '../autonomous/navigation.js';
+import { remember, rememberInput } from '../autonomous/memory.js';
+import { checkpoint, checkpointInput, verify, verifyInput, review, reviewInput } from '../autonomous/execution.js';
 import { isMainThread, parentPort } from 'node:worker_threads';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { McpOperations, type Operation } from './operations.js';
@@ -1235,6 +1238,36 @@ server.registerTool('get_acceptance_review', {
   annotations: { readOnlyHint: true, openWorldHint: false },
 }, async ({ reviewId }) => json(getAcceptanceReview(reviewId)));
 
+const localRead = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
+server.registerTool('orient', {
+  description: 'Inspect repository modules, constraints, documents and recent runs. Supply operationId to poll a RUNNING call instead.',
+  inputSchema: orientInput.shape, annotations: localRead,
+}, async args => json(orient(args)));
+server.registerTool('explore', {
+  description: 'Map a question to active records, implementations and tests. Use tree/outline/read for documents, pack for task instructions. Only explicit mode=portal sends the query to a configured Portal.',
+  inputSchema: exploreInput.shape, annotations: { ...localRead, openWorldHint: true },
+}, async args => json(await explore(args)));
+server.registerTool('trace', {
+  description: 'Follow memory links in both directions by id (record ID or file:relative/path), or inspect TS/JS symbol calls with optional impact=true or to=destination.',
+  inputSchema: traceInput.shape, annotations: localRead,
+}, async args => json(trace(args)));
+server.registerTool('remember', {
+  description: 'Propose a local Markdown draft with links to active IDs or file:relative/path. Requires separate review. Never include secrets or private reasoning.',
+  inputSchema: rememberInput.shape, annotations: { ...localRead, readOnlyHint: false },
+}, async args => json(remember(args)));
+server.registerTool('checkpoint', {
+  description: 'Read recent checkpoints for a run. To append observed results and next actions, supply save with the returned revision and codeDigest as expectedRevision and expectedCodeDigest. No private reasoning.',
+  inputSchema: checkpointInput.shape, annotations: { ...localRead, readOnlyHint: false },
+}, async args => json(checkpoint(args)));
+server.registerTool('verify', {
+  description: 'Read a taskId verification plan or runId snapshot with required checks and evidence freshness. Does not execute commands.',
+  inputSchema: verifyInput.shape, annotations: localRead,
+}, async args => json(verify(args)));
+server.registerTool('review', {
+  description: 'Inspect execution changes against contract files, criteria and outstanding checks. Advisory only, never grants acceptance.',
+  inputSchema: reviewInput.shape, annotations: localRead,
+}, async args => json(review(args)));
+
 configureRegisteredTools(server);
 
 async function main(): Promise<void> {
@@ -1270,6 +1303,7 @@ function configureRegisteredTools(mcpServer: McpServer): void {
     if (isMainThread && tool.handler && !['get_project_brief', 'get_document_tree', 'get_document_outline', 'read_document_section', 'get_operation_result'].includes(name)) {
       tool.handler = async handlerArgs => {
         const args = tool.inputSchema ? handlerArgs : {};
+        if (name === 'orient' && typeof args.operationId === 'string') return operationResponse(operations.get(args.operationId), 'full');
         const operation = await operations.execute(name, args);
         if (operation.status === 'COMPLETED') {
           if (name !== 'context_doctor') return operation.result!;
@@ -1314,7 +1348,7 @@ function operationData(operation: ReturnType<McpOperations['get']>, detail: 'sum
   return { ...state, ...(payload ? { result: state.tool === 'context_doctor' && detail === 'summary'
     ? compactDoctor(payload as unknown as ReturnType<typeof contextDoctor>) : payload } : {}),
     fullResultUri: `${resourceScheme}://operations/${operation.operationId}`,
-    ...(operation.status === 'RUNNING' ? { next: 'Poll get_operation_result with this operationId. Do not repeat the original call, especially for mutations.' } : {}) };
+    ...(operation.status === 'RUNNING' ? { next: `Poll ${activeToolProfile === 'autonomous' ? 'orient' : 'get_operation_result'} with this operationId. Do not repeat the original call, especially for mutations.` } : {}) };
 }
 
 function operationResponse(operation: ReturnType<McpOperations['get']>, detail: 'summary' | 'full') {

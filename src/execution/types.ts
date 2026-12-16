@@ -13,6 +13,19 @@ export const executionCheckSchema = z.object({
   durationMs: z.number().finite().nonnegative().optional(),
 });
 
+const note = z.string().trim().min(1).max(1200);
+export const checkpointNotesSchema = z.object({
+  progress: note, next: note,
+  decisions: z.array(note).max(10).default([]),
+  rejected: z.array(note).max(10).default([]),
+  questions: z.array(note).max(10).default([]),
+}).strict();
+export const runCheckpointSchema = checkpointNotesSchema.extend({
+  at: z.string().datetime(), revision: z.number().int().positive(),
+  codeDigest: executionDigestSchema, taskDigest: executionDigestSchema,
+  headCommit: z.string().regex(/^[a-f0-9]{40,64}$/),
+});
+
 export const agentRunSchema = z.object({
   id: executionIdSchema,
   taskId: executionIdSchema,
@@ -33,6 +46,7 @@ export const agentRunSchema = z.object({
   evidenceIds: z.array(executionIdSchema),
   evidenceDigests: z.record(executionIdSchema, executionDigestSchema).default({}),
   reviewId: executionIdSchema.optional(),
+  checkpoints: z.array(runCheckpointSchema).optional(),
   history: z.array(z.object({
     from: executionStatusSchema.nullable(),
     status: executionStatusSchema,

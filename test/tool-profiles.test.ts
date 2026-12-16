@@ -79,6 +79,6 @@ describe('MCP tool profiles', () => {
   });
 
   it('rejects unknown profile names', () => {
-    expect(() => resolveMcpToolProfile('wide')).toThrow('Expected core, planning, analyst, developer, admin, or full');
+    expect(() => resolveMcpToolProfile('wide')).toThrow('Expected core, planning, analyst, developer, admin, autonomous, or full');
   });
 });

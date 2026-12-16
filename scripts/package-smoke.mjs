@@ -28,6 +28,10 @@ const required = [
   'dist/cli.js',
   'dist/mcp/server.js',
   'dist/mcp/operations.js',
+  'dist/autonomous/execution.js',
+  'dist/autonomous/memory.js',
+  'dist/autonomous/navigation.js',
+  'docs/autonomous.md',
   'dist/diagnostics/compact.js',
   'dist/storage/operation.js',
   'dist/symbol-graph/graph.js',
@@ -113,9 +117,9 @@ const result = {
   forbidden,
 };
 
-if (report.name !== 'mcp-project-context-router' || report.version !== '0.13.1') {
+if (report.name !== 'mcp-project-context-router' || report.version !== '0.14.0') {
   result.status = 'FAILED';
-  result.identity = `Expected mcp-project-context-router@0.13.1, got ${report.name}@${report.version}`;
+  result.identity = `Expected mcp-project-context-router@0.14.0, got ${report.name}@${report.version}`;
 }
 
 const packageJson = JSON.parse(execFileSync('npm', ['pkg', 'get'], {

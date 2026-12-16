@@ -1,4 +1,6 @@
-export type McpToolProfile = 'core' | 'planning' | 'analyst' | 'developer' | 'admin' | 'full';
+export type McpToolProfile = 'core' | 'planning' | 'analyst' | 'developer' | 'admin' | 'full' | 'autonomous';
+
+export const autonomousToolNames = ['orient', 'explore', 'trace', 'remember', 'checkpoint', 'verify', 'review'] as const;
 
 export const portalBoundToolNames = [
   'get_shared_project_snapshot', 'get_exact_shared_snapshot', 'get_assigned_work', 'get_handoff_bundle',
@@ -90,6 +92,7 @@ const adminToolNames = [
 ] as const;
 
 const profileTools: Record<Exclude<McpToolProfile, 'full'>, ReadonlySet<string>> = {
+  autonomous: new Set(autonomousToolNames),
   core: new Set(coreToolNames),
   planning: new Set([...coreToolNames, ...backlogToolNames, ...researchToolNames]),
   analyst: new Set([...coreToolNames, ...analystToolNames]),
@@ -101,10 +104,10 @@ export function resolveMcpToolProfile(
   value = process.env.PROJECT_CONTEXT_TOOL_PROFILE ?? process.env.PPM_CONTEXT_TOOL_PROFILE,
 ): McpToolProfile {
   const profile = value?.trim().toLowerCase() || 'core';
-  if (profile === 'planning' || profile === 'core' || profile === 'analyst' || profile === 'developer' || profile === 'admin' || profile === 'full') {
+  if (profile === 'autonomous' || profile === 'planning' || profile === 'core' || profile === 'analyst' || profile === 'developer' || profile === 'admin' || profile === 'full') {
     return profile;
   }
-  throw new Error(`Unsupported PROJECT_CONTEXT_TOOL_PROFILE: ${value}. Expected core, planning, analyst, developer, admin, or full.`);
+  throw new Error(`Unsupported PROJECT_CONTEXT_TOOL_PROFILE: ${value}. Expected core, planning, analyst, developer, admin, autonomous, or full.`);
 }
 
 export function toolEnabledForProfile(profile: McpToolProfile, toolName: string, portalConfigured = true): boolean {

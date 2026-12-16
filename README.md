@@ -18,11 +18,11 @@ Markdown, YAML, and source code remain the sources of truth. SQLite is a
 rebuildable retrieval index.
 
 > Status: active development. The current package is
-> `mcp-project-context-router@0.13.1`, requires Node.js 22.13 or newer, and is distributed
+> `mcp-project-context-router@0.14.0`, requires Node.js 22.13 or newer, and is distributed
 > from source or a versioned tarball. It is not currently published to an npm
 > registry.
 
-[Version 0.13.1](CHANGELOG.md) counts omitted file hints and cache metadata in local context packs. Run snapshots identify archived and edited verification evidence.
+[Version 0.14.0](CHANGELOG.md) adds an opt-in seven-tool profile for [long-running agents](#long-running-agents-optional).
 
 See the [changelog](CHANGELOG.md) and [GitHub releases](https://github.com/ukolov-dev/mcp-project-context-router/releases)
 for versioned changes and installable tarballs.
@@ -44,6 +44,16 @@ are available through MCP, with bounded responses and continuation offsets.
 Maps and document links are authored as ordinary Markdown. See the
 [Tree docs guide](docs/tree-docs.md) for commands and supported Markdown,
 and [this repository's map](docs/context-map.md) for an example.
+
+## Long-running agents (optional)
+
+Set `PROJECT_CONTEXT_TOOL_PROFILE=autonomous` on the MCP server and reconnect to use
+`orient`, `explore`, `trace`, `remember`, `checkpoint`, `verify` and `review`.
+Navigate from symbols to file-level requirements, propose source-linked drafts,
+resume runs after a restart and check for scope drift or stale verification.
+This profile needs the CLI or another role for contracts, evidence and acceptance.
+It does not start an agent, execute tests or grant approval. Keep `core` for the
+default workflow. [Guide and reproducible comparison (RU)](docs/autonomous.md).
 
 ## Website and documentation
 
@@ -85,7 +95,7 @@ Install directly from GitHub in the repository that should own the project
 context:
 
 ```bash
-npm install --save-dev --save-exact https://github.com/ukolov-dev/mcp-project-context-router/releases/download/v0.13.1/mcp-project-context-router-0.13.1.tgz
+npm install --save-dev --save-exact https://github.com/ukolov-dev/mcp-project-context-router/releases/download/v0.14.0/mcp-project-context-router-0.14.0.tgz
 npx project-context init --name "Example Project" --module app:src
 npx project-context index
 npx project-context doctor --json
@@ -168,7 +178,7 @@ templates:
 | DeepSeek Harness (official DSH) | [English](docs/install/deepseek-harness.md) · [Русский](docs/install/deepseek-harness.ru.md) | [`deepseek-harness.cordis.yml`](templates/client-configs/deepseek-harness.cordis.yml) |
 | OpenCode V2 preview | [OpenCode V2 notes](docs/install/opencode.md#opencode-v2-preview) | [`templates/client-configs/opencode-v2.json`](templates/client-configs/opencode-v2.json) |
 
-Release [0.13.1](https://github.com/ukolov-dev/mcp-project-context-router/releases/tag/v0.13.1) includes ZCode and official DeepSeek Harness support. Install the release package above and initialize explicitly:
+Release [0.14.0](https://github.com/ukolov-dev/mcp-project-context-router/releases/tag/v0.14.0) includes ZCode and official DeepSeek Harness support. Install the release package above and initialize explicitly:
 
 ```bash
 npx project-context init --client zcode --with-skills

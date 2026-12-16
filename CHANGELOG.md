@@ -3,6 +3,13 @@
 Notable changes to Project Context Router are recorded here. Versions before
 1.0 are under active development. The package requires Node.js 22.13 or newer.
 
+## [0.14.0] - 2026-12-16
+
+- Add the opt-in `autonomous` MCP profile with seven tools for navigation, project memory and execution review. Existing role profiles keep their tool sets; `full` includes the new operations.
+- Trace record links in both directions, check source digests, and connect symbol results to file-level project knowledge. `remember` creates drafts, never approvals.
+- Resume runs with revision-checked checkpoints. Inspect scope deviations and stale evidence without changing acceptance gates.
+- See [examples, limits and the four-way Astra experiment](docs/autonomous.md).
+
 ## [0.13.1] - 2026-12-01
 
 - Keep edited review evidence invalid after a run fails. When a selected record is archived, show its ID as `unavailable` and mark checks without another current observation as `unknown`.

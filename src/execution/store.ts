@@ -149,7 +149,7 @@ export function newExecutionId(prefix: string): string {
   return `${stamp}${String(sequence).padStart(3, '0')}`;
 }
 
-function checkRecordTree(path: string): void {
+export function checkRecordTree(path: string): void {
   assertExecutionPath(path);
   if (!existsSync(path)) return;
   for (const entry of readdirSync(path, { withFileTypes: true })) {
@@ -160,7 +160,7 @@ function checkRecordTree(path: string): void {
 }
 
 export function readTaskContract(taskId: string): {
-  taskId: string; path: string; body: string; taskDigest: string;
+  taskId: string; path: string; files: string[]; body: string; taskDigest: string;
   acceptanceCriteria: Array<{ id: string; text: string }>; requiredChecks: string[];
 } {
   executionIdSchema.parse(taskId);
@@ -177,7 +177,7 @@ export function readTaskContract(taskId: string): {
   const acceptanceCriteria = criteriaSection.split(/\r?\n/).map((line) => line.trim().replace(/^[-*]\s+/, '')).filter((line) => Boolean(line) && !/^(?:none|нет\.?|to be confirmed\.?|-)$/i.test(line)).map((text, index) => ({ id: `AC-${index + 1}`, text }));
   const requiredChecks = [...new Set(getVerificationPlan({ id: taskId }).required.map((check) => check.command.trim()))];
   const taskDigest = hash(JSON.stringify({ taskId, body: task.body, modules: task.modules, files: task.files, acceptanceCriteria, requiredChecks }));
-  return { taskId, path: relative(paths.root, taskPath).split(sep).join('/'), body: task.body, taskDigest, acceptanceCriteria, requiredChecks };
+  return { taskId, files: task.files, path: relative(paths.root, taskPath).split(sep).join('/'), body: task.body, taskDigest, acceptanceCriteria, requiredChecks };
 }
 
 export function executionGit(args: string[]): string {
